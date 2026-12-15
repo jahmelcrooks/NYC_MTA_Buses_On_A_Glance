@@ -1,0 +1,24 @@
+name: Format once (temporary)
+on:
+  push:
+    branches: [chore/readability]
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: ktlint format
+        run: |
+          curl -sSL -o ktlint https://github.com/pinterest/ktlint/releases/download/1.5.0/ktlint
+          chmod +x ktlint
+          ./ktlint --version
+          ./ktlint --format "app/src/**/*.kt" > /dev/null || true
+          echo "REMAINING"
+          ./ktlint "app/src/**/*.kt" --relative || true
+          echo "END-REMAINING"
+          git diff --stat | tail -3
+          echo "PATCH $(git diff | gzip -9 | base64 -w0)"
