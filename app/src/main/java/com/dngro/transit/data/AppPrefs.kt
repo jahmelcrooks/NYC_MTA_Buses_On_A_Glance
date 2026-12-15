@@ -76,6 +76,28 @@ object AppPrefs {
         prefs(context).edit { putString(KEY_ALERTS, encodeAlerts(alerts)) }
     }
 
+    private const val KEY_TRACKED_BUS = "tracked_bus_v1"
+
+    /** The bus followed as a Live Update, or null. */
+    internal fun loadTrackedBus(context: Context): com.dngro.transit.alerts.TrackedBus? {
+        val raw = prefs(context).getString(KEY_TRACKED_BUS, null) ?: return null
+        return try {
+            json.decodeFromString(com.dngro.transit.alerts.TrackedBus.serializer(), raw)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    internal fun saveTrackedBus(context: Context, bus: com.dngro.transit.alerts.TrackedBus?) {
+        prefs(context).edit {
+            if (bus == null) {
+                remove(KEY_TRACKED_BUS)
+            } else {
+                putString(KEY_TRACKED_BUS, json.encodeToString(com.dngro.transit.alerts.TrackedBus.serializer(), bus))
+            }
+        }
+    }
+
     fun hasUserApiKey(context: Context): Boolean =
         !prefs(context).getString(KEY_USER_API_KEY, null).isNullOrBlank()
 

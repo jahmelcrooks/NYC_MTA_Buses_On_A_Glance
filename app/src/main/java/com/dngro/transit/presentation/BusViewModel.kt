@@ -433,8 +433,8 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Sets or cancels the "buzz me 2 min before" alert for [direction]'s next bus. Returns false
-     * if there is no bus far enough away to warn about.
+     * Starts or stops following [direction]'s next bus as a Live Update (a countdown on the watch
+     * face, plus a buzz about 2 min before it arrives). Returns false if there is no bus to follow.
      */
     fun toggleAlert(route: BusRouteUiModel, direction: BusDirectionUiModel): Boolean {
         val key = favoriteKey(direction.stopId, route.routeShortName, direction.destinationName)
@@ -444,13 +444,15 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
             _alertKeys.value = ArrivalAlerts.activeKeys(context)
             return true
         }
-        val trigger = alertTriggerTime(direction, Instant.now()) ?: return false
-        ArrivalAlerts.schedule(
+        val next = com.dngro.transit.alerts.firstTrackable(direction.arrivals, Instant.now()) ?: return false
+        ArrivalAlerts.start(
             context = context,
             key = key,
-            title = "${route.routeShortName} to ${direction.destinationName}",
-            text = "Arriving around ${ALERT_LEAD_SECONDS / 60} min from now at ${direction.stopName}",
-            triggerAtMillis = trigger.toEpochMilli(),
+            stopId = direction.stopId,
+            stopName = direction.stopName,
+            route = route.routeShortName,
+            destination = direction.destinationName,
+            arrival = next,
         )
         _alertKeys.value = ArrivalAlerts.activeKeys(context)
         return true

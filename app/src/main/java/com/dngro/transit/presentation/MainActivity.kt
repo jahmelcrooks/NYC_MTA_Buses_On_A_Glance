@@ -244,14 +244,14 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false) {
         if (granted) {
             pendingAlert?.invoke()
         } else {
-            Toast.makeText(context, "Allow notifications to get bus alerts", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Allow notifications to track buses", Toast.LENGTH_SHORT).show()
         }
         pendingAlert = null
     }
     val onAlert: (BusRouteUiModel, BusDirectionUiModel) -> Unit = { route, direction ->
         val run = {
             if (!viewModel.toggleAlert(route, direction)) {
-                Toast.makeText(context, "No bus far enough away to warn about", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "No upcoming bus to track", Toast.LENGTH_SHORT).show()
             }
         }
         val key = favoriteKey(direction.stopId, route.routeShortName, direction.destinationName)
@@ -703,7 +703,7 @@ fun DirectionItem(
             ) {
                 Icon(
                     imageVector = if (alertActive) Icons.Default.Notifications else Icons.Outlined.NotificationsNone,
-                    contentDescription = if (alertActive) "Cancel alert" else "Alert me before the next bus",
+                    contentDescription = if (alertActive) "Stop tracking this bus" else "Track the next bus (Live Update)",
                     tint = if (alertActive) MtaPastelGreen else MaterialTheme.colors.onSurface.copy(alpha = 0.5f),
                     modifier = Modifier.size(20.dp),
                 )

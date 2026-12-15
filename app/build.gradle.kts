@@ -20,9 +20,9 @@ android {
         // (The Kotlin package stays com.dngro.transit; the two don't have to match.)
         applicationId = "com.dngro.nycbuses"
         minSdk = 30
-        targetSdk = 36
-        versionCode = 111
-        versionName = "1.11"
+        targetSdk = 37
+        versionCode = 112
+        versionName = "1.12"
 
         // From local.properties (mta.api.key=...) or, on CI, the MTA_API_KEY environment variable.
         // Escaped so a stray quote or backslash in the key can't break the generated BuildConfig.
@@ -95,6 +95,8 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.core.splashscreen)
+    // 1.17+ has the Live Update builder calls (setRequestPromotedOngoing, setShortCriticalText).
+    implementation(libs.androidx.core)
     implementation(libs.tiles)
     implementation(libs.tiles.material)
     implementation(libs.tiles.tooling.preview)
