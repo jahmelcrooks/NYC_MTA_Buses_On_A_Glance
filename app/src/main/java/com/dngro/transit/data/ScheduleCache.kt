@@ -39,7 +39,7 @@ object ScheduleCache {
     suspend fun get(repository: BusRepository, stopId: String, timeoutMs: Long = 3_000L): List<ScheduledTrip> {
         val downloads = serviceDates(Instant.now()).map { date -> fetch(repository, "$stopId|$date", stopId, date) }
         withTimeoutOrNull(timeoutMs) { downloads.awaitAll() }
-        return downloads.flatMap { if (it.isCompleted && !it.isCancelled) it.getCompleted() else emptyList() }
+        return downloads.flatMap { if (it.isCompleted && !it.isCancelled) it.await() else emptyList() }
     }
 
     private fun fetch(repository: BusRepository, key: String, stopId: String, date: java.time.LocalDate): Deferred<List<ScheduledTrip>> {
