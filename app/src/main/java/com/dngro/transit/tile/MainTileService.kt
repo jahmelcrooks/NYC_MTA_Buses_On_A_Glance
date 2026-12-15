@@ -269,5 +269,5 @@ private fun label(context: Context, text: String, typography: Int, color: ColorB
         .setTypography(typography)
         .setColor(color)
         .setMaxLines(1)
-        .setOverflow(LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END)
+        .setOverflow(LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE)
         .build()
