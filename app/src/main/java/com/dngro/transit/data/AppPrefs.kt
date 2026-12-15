@@ -76,6 +76,14 @@ object AppPrefs {
         prefs(context).edit { putString(KEY_ALERTS, encodeAlerts(alerts)) }
     }
 
+    private const val KEY_ASKED_EXACT_ALARMS = "asked_exact_alarms"
+
+    fun askedForExactAlarms(context: Context): Boolean = prefs(context).getBoolean(KEY_ASKED_EXACT_ALARMS, false)
+
+    fun setAskedForExactAlarms(context: Context) {
+        prefs(context).edit { putBoolean(KEY_ASKED_EXACT_ALARMS, true) }
+    }
+
     private const val KEY_TRACKED_BUS = "tracked_bus_v1"
 
     /** The bus followed as a Live Update, or null. */

@@ -45,6 +45,8 @@ class BusRepository(private val apiKey: String) {
         val client = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
+            // A reply that trickles in slowly could otherwise outlast the read timeout.
+            .callTimeout(20, TimeUnit.SECONDS)
             .apply {
                 // Request URLs contain the API key and the user's coordinates, so only
                 // log in debug builds, and redact the key even there.
@@ -111,6 +113,13 @@ class BusRepository(private val apiKey: String) {
         requireKey()
         val response = call {
             apiService.getScheduleForStop(stopId = stopId, date = date.toString(), apiKey = apiKey)
+        }
+        // OneBusAway reports errors (e.g. 404, rate limits) inside an HTTP 200 reply. Treat those
+        // as failures so they're retried, rather than caching "no timetable" for the whole day.
+        val code = ((response as? kotlinx.serialization.json.JsonObject)?.get("code")
+            as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+        if (code != null && code !in 200..299) {
+            throw BusApiException(BusError.SERVER, "Timetable request failed ($code)")
         }
         return parseSchedule(response)
     }

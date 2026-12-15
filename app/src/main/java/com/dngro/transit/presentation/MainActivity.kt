@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -91,6 +92,8 @@ import androidx.wear.compose.material.ToggleChip
 import androidx.wear.compose.material.TitleCard
 import androidx.wear.compose.material.Vignette
 import androidx.wear.compose.material.VignettePosition
+import com.dngro.transit.BuildConfig
+import com.dngro.transit.alerts.ArrivalAlerts
 import com.dngro.transit.data.AppPrefs
 import com.dngro.transit.data.DisplayPrefs
 import com.dngro.transit.data.favoriteKey
@@ -113,6 +116,9 @@ class MainActivity : ComponentActivity() {
     /** True while the watch is in its dimmed, low-power "always on" display state. */
     private var isAmbient by mutableStateOf(false)
 
+    /** Bumped by the system about once a minute in ambient mode, where timers don't run. */
+    private var ambientTick by mutableIntStateOf(0)
+
     private val ambientCallback = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
         override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
             isAmbient = true
@@ -122,7 +128,9 @@ class MainActivity : ComponentActivity() {
             isAmbient = false
         }
 
-        override fun onUpdateAmbient() = Unit
+        override fun onUpdateAmbient() {
+            ambientTick++
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -173,7 +181,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    BusApp(viewModel, ambient)
+                    BusApp(viewModel, ambient, ambientTick)
                 } else {
                     PermissionScreen(onAllow = { permissionLauncher.launch(LOCATION_PERMISSIONS) })
                 }
@@ -190,9 +198,10 @@ class MainActivity : ComponentActivity() {
     /**
      * Lets a key be pushed over adb instead of typed on the watch:
      * `adb shell am start -n com.dngro.nycbuses/com.dngro.transit.presentation.MainActivity --es mta_api_key YOUR_KEY`
-     * Any app on the watch could send this, but the worst it can do is swap the key the app uses.
+     * Debug builds only: in a release build no other app can swap the key.
      */
     private fun applyApiKeyFromIntent(intent: Intent?) {
+        if (!BuildConfig.DEBUG) return
         val key = intent?.getStringExtra(EXTRA_API_KEY) ?: return
         intent.removeExtra(EXTRA_API_KEY) // don't re-apply when the activity is recreated
         viewModel.saveApiKey(key)
@@ -226,7 +235,7 @@ private fun Context.hasLocationPermission(): Boolean =
     }
 
 @Composable
-fun BusApp(viewModel: BusViewModel, ambient: Boolean = false) {
+fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int = 0) {
     val listState = rememberScalingLazyListState()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
@@ -250,8 +259,13 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false) {
     }
     val onAlert: (BusRouteUiModel, BusDirectionUiModel) -> Unit = { route, direction ->
         val run = {
+            val wasTracking = favoriteKey(direction.stopId, route.routeShortName, direction.destinationName) in alertKeys
             if (!viewModel.toggleAlert(route, direction)) {
                 Toast.makeText(context, "No upcoming bus to track", Toast.LENGTH_SHORT).show()
+            } else if (!wasTracking) {
+                // Without "Alarms & reminders" the refreshes (and the 2-minute buzz) can run late
+                // while the watch sleeps. Ask once; the countdown itself works either way.
+                ArrivalAlerts.askForExactAlarmsOnce(context)
             }
         }
         val key = favoriteKey(direction.stopId, route.routeShortName, direction.destinationName)
@@ -269,7 +283,9 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false) {
     var screen by remember { mutableStateOf(Screen.List) }
 
     // Recompute "N min away" between network refreshes so labels never go stale.
-    val now by produceState(initialValue = Instant.now(), ambient) {
+    // ambientTick restarts this on each ambient update: in ambient mode the CPU sleeps between
+    // updates, so the delay() below may never fire and the minutes would freeze.
+    val now by produceState(initialValue = Instant.now(), ambient, ambientTick) {
         // The producer restarts when ambient changes but keeps the old value: refresh it at once.
         value = Instant.now()
         while (true) {

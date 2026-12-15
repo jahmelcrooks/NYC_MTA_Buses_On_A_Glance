@@ -187,6 +187,9 @@ internal fun mergeArrivals(
 ): List<BusArrivalDetail> {
     val liveTripIds = journeys.mapNotNull { it.tripId() }.toSet()
     val lastLive = liveArrivals.mapNotNull { it.expected }.maxOrNull()
+    // Live buses without predictions: we can't tell which timetable slots they cover, so don't
+    // add timetable times that could double up with them.
+    if (liveArrivals.isNotEmpty() && lastLive == null) return liveArrivals.take(MAX_ARRIVALS_PER_DIRECTION)
     val horizon = now.plusSeconds(SCHEDULE_HORIZON_SECONDS)
     val extra = scheduled
         .asSequence()

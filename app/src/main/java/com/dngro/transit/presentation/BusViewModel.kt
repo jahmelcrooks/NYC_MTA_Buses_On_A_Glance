@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
@@ -120,6 +122,18 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
 
         refreshJob = viewModelScope.launch {
             try {
+                withTimeout(REFRESH_TIMEOUT_MS) { refreshBody() }
+            } catch (e: TimeoutCancellationException) {
+                showFailure("Timed out. Check your connection and try again.")
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    private suspend fun refreshBody() {
+        run {
+            try {
                 if (AppPrefs.apiKey(getApplication()).isBlank()) {
                     throw BusApiException(BusError.NO_API_KEY, "No MTA API key configured")
                 }
@@ -138,7 +152,7 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (selection.items.isEmpty()) {
                     showError("No bus stops within ${radiusLabel(miles)}. Try a larger radius in Settings.")
-                    return@launch
+                    return
                 }
 
                 val stopArrivals = fetchArrivals(repository, selection.items.take(MAX_STOPS_TO_QUERY))
@@ -155,7 +169,7 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 if (routes.isEmpty()) {
                     showError("No upcoming buses found nearby")
-                    return@launch
+                    return
                 }
                 showRoutes(routes)
             } catch (e: BusApiException) {
@@ -331,7 +345,8 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
     @SuppressLint("MissingPermission")
     private suspend fun currentLocation(): Location? {
         val cached = try {
-            fusedLocationClient.lastLocation.awaitTask()
+            // Play services doesn't always answer; never let that stall the whole refresh.
+            withTimeoutOrNull(LAST_LOCATION_TIMEOUT_MS) { fusedLocationClient.lastLocation.awaitTask() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -528,6 +543,9 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private companion object {
+        /** Upper bound for one whole refresh, so the Refresh button can never stay stuck. */
+        private const val REFRESH_TIMEOUT_MS = 45_000L
+        private const val LAST_LOCATION_TIMEOUT_MS = 3_000L
         const val TAG = "BusViewModel"
         const val MAX_ROUTES_TO_DISPLAY = 15
 

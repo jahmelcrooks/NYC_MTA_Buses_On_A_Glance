@@ -79,14 +79,45 @@ object ArrivalAlerts {
         NotificationManagerCompat.from(context).cancel(LIVE_NOTIFICATION_ID)
     }
 
-    /** The key of the bus being followed, if any (the bell shows as on for it). */
+    /**
+     * The key of the bus being followed, if any (the bell shows as on for it). Alarms are lost on
+     * a reboot or force-stop, so if the refresh alarm is gone this picks tracking back up.
+     */
     fun activeKeys(context: Context): Set<String> {
         val bus = AppPrefs.loadTrackedBus(context) ?: return emptySet()
-        return if (trackStep(bus, Instant.now()) == TrackStep.FINISH) {
+        if (trackStep(bus, Instant.now()) == TrackStep.FINISH) {
             cancel(context)
-            emptySet()
-        } else {
-            setOf(bus.key)
+            return emptySet()
+        }
+        val alarmSet = PendingIntent.getBroadcast(
+            context,
+            1,
+            Intent(context, ArrivalAlertReceiver::class.java).setAction(ACTION_REFRESH),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        ) != null
+        if (!alarmSet) step(context, bus)
+        return setOf(bus.key)
+    }
+
+    /** True when refreshes can run on time (the "Alarms & reminders" permission). */
+    fun exactAlarmsAllowed(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: false
+    }
+
+    /** Opens the "Alarms & reminders" setting the first time tracking starts without it. */
+    fun askForExactAlarmsOnce(context: Context) {
+        if (exactAlarmsAllowed(context) || AppPrefs.askedForExactAlarms(context)) return
+        AppPrefs.setAskedForExactAlarms(context)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+            .setData(android.net.Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+            android.widget.Toast.makeText(context, "Allow alarms so the bus countdown stays on time", android.widget.Toast.LENGTH_LONG).show()
+        } catch (e: android.content.ActivityNotFoundException) {
+            // Some watches have no such screen; tracking still works, refreshes may just run late.
         }
     }
 

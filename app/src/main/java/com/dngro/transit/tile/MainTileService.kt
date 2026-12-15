@@ -37,8 +37,12 @@ private const val RESOURCES_VERSION = "1"
 
 /** The tile has a short time budget; give up on the network well before it runs out. */
 private const val FETCH_TIMEOUT_MS = 8_000L
-private const val SCHEDULE_TIMEOUT_MS = 5_000L
-private const val FRESHNESS_MS = 60_000L
+private const val SCHEDULE_TIMEOUT_MS = 2_500L
+/** New predictions every 2 minutes; in between, the timeline below keeps the minutes counting down. */
+private const val FRESHNESS_MS = 120_000L
+
+/** One timeline entry per minute, so "3 min" becomes "2 min" without a new download. */
+private const val TIMELINE_MINUTES = 10
 
 private val GOLD = argb(0xFFFFD166.toInt())
 private val BLUE = argb(0xFF5C9CE6.toInt())
@@ -86,31 +90,38 @@ class MainTileService : SuspendingTileService() {
         // Taken after the fetch (which can take seconds) so the minutes shown are current.
         val now = Instant.now()
 
+        val timeline = TimelineBuilders.Timeline.Builder()
+        val entries = if (statuses.isEmpty()) 1 else TIMELINE_MINUTES
+        for (minute in 0 until entries) {
+            val at = now.plusSeconds(minute * 60L)
+            val entry = TimelineBuilders.TimelineEntry.Builder()
+                .setLayout(
+                    LayoutElementBuilders.Layout.Builder()
+                        .setRoot(
+                            tileLayout(
+                                deviceParameters = device,
+                                context = context,
+                                hasFavorites = favorites.isNotEmpty(),
+                                hasKey = hasKey,
+                                cards = statuses.map { tileCard(it, at) },
+                                showDetails = maxCards <= 2 || statuses.size <= 2,
+                                hiddenCount = (favorites.size - statuses.size).coerceAtLeast(0),
+                            ),
+                        )
+                        .build(),
+                )
+            if (entries > 1) {
+                val validity = TimelineBuilders.TimeInterval.Builder().setStartMillis(at.toEpochMilli())
+                // The last entry stays up until the next refresh.
+                if (minute < entries - 1) validity.setEndMillis(at.plusSeconds(60).toEpochMilli())
+                entry.setValidity(validity.build())
+            }
+            timeline.addTimelineEntry(entry.build())
+        }
+
         return TileBuilders.Tile.Builder()
             .setResourcesVersion(RESOURCES_VERSION)
-            .setTileTimeline(
-                TimelineBuilders.Timeline.Builder()
-                    .addTimelineEntry(
-                        TimelineBuilders.TimelineEntry.Builder()
-                            .setLayout(
-                                LayoutElementBuilders.Layout.Builder()
-                                    .setRoot(
-                                        tileLayout(
-                                            deviceParameters = device,
-                                            context = context,
-                                            hasFavorites = favorites.isNotEmpty(),
-                                            hasKey = hasKey,
-                                            cards = statuses.map { tileCard(it, now) },
-                                            showDetails = maxCards <= 2 || statuses.size <= 2,
-                                            hiddenCount = (favorites.size - statuses.size).coerceAtLeast(0),
-                                        ),
-                                    )
-                                    .build(),
-                            )
-                            .build(),
-                    )
-                    .build(),
-            )
+            .setTileTimeline(timeline.build())
             .setFreshnessIntervalMillis(FRESHNESS_MS)
             .build()
     }

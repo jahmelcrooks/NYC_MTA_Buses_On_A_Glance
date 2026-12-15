@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.CountDownTimeReference
+import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
+import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
@@ -14,10 +17,11 @@ import androidx.wear.watchface.complications.datasource.SuspendingComplicationDa
 import com.dngro.transit.data.AppPrefs
 import com.dngro.transit.data.BusRepositories
 import com.dngro.transit.presentation.MainActivity
-import com.dngro.transit.presentation.etaCompact
-import com.dngro.transit.presentation.loadFavoriteEtas
+import com.dngro.transit.data.ScheduleCache
+import com.dngro.transit.presentation.loadFavoriteStatuses
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 
 /**
  * Watch-face slot showing the next arrival of the first bus the user starred, e.g. "B41  3m".
@@ -40,19 +44,40 @@ class MainComplicationService : SuspendingComplicationDataSourceService() {
             return createComplicationData("Key", favorite.route, "Open NYC Buses On A Glance to add an API key")
         }
 
+        val repository = BusRepositories.forContext(applicationContext)
+        val status = withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+            loadFavoriteStatuses(repository, listOf(favorite), 1) { stopId ->
+                ScheduleCache.get(repository, stopId, timeoutMs = 2_500L)
+            }.firstOrNull()
+        }
         val now = Instant.now()
-        val eta = withTimeoutOrNull(FETCH_TIMEOUT_MS) {
-            loadFavoriteEtas(BusRepositories.forContext(applicationContext), listOf(favorite), now, 1)
-                .firstOrNull()
-        }
-        val text = etaCompact(eta?.arrivals, now)
-        val description = if (text == "–") {
-            "${favorite.route}, no arrival time available"
-        } else {
-            "${favorite.route} to ${favorite.destination}, next bus $text"
-        }
-        return createComplicationData(text, favorite.route, description)
+        val next = status?.arrivals
+            ?.mapNotNull { it.expected }
+            ?.firstOrNull { !it.isBefore(now.minusSeconds(30)) }
+            ?: return createComplicationData("–", favorite.route, "${favorite.route}, no arrival time available")
+
+        // A countdown the watch face updates by itself ("3m" -> "2m"), not a frozen "3m".
+        val countdown = TimeDifferenceComplicationText.Builder(
+            TimeDifferenceStyle.SHORT_SINGLE_UNIT,
+            CountDownTimeReference(next),
+        )
+            .setMinimumTimeUnit(TimeUnit.MINUTES)
+            .build()
+        return ShortTextComplicationData.Builder(
+            text = countdown,
+            contentDescription = PlainComplicationText.Builder(
+                "${favorite.route} to ${favorite.destination}, next bus at ${clock(next)}",
+            ).build(),
+        )
+            .setTitle(PlainComplicationText.Builder(favorite.route).build())
+            .setTapAction(openAppIntent())
+            .build()
     }
+
+    private fun clock(time: Instant): String =
+        java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
+            .withZone(java.time.ZoneId.systemDefault())
+            .format(time)
 
     private fun createComplicationData(text: String, title: String?, contentDescription: String): ComplicationData =
         ShortTextComplicationData.Builder(
