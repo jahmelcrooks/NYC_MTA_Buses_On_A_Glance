@@ -4,7 +4,8 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.math.ceil
 
-// Pure helpers for the v1.11 features, kept free of Android types so they can be unit-tested.
+// Commute helpers: walking time to a stop, whether you can make a bus, and the "Next bus" pick.
+// Pure Kotlin (no Android types) so they can be unit-tested.
 
 private const val WALK_METERS_PER_SECOND = 1.34 // about 3 mph
 

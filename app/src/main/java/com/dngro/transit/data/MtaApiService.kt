@@ -5,6 +5,10 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+/**
+ * The three MTA Bus Time endpoints the app uses (Retrofit). Base URL and API key handling live in
+ * [BusRepository]; responses are read tolerantly because MTA's JSON isn't always consistent.
+ */
 interface MtaApiService {
     /** OneBusAway discovery API: stops inside a lat/lon box (see Geo.kt for the spans). */
     @GET("api/where/stops-for-location.json")

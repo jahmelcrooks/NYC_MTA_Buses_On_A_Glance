@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
-class ExtrasTest {
+class CommuteTest {
 
     private val now = Instant.parse("2026-11-11T19:00:00Z")
 

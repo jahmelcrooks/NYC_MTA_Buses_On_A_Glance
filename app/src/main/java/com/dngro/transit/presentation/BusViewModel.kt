@@ -52,6 +52,14 @@ import java.time.Instant
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/**
+ * Everything the bus screens show, and the actions behind them.
+ *
+ * Refresh flow: location -> nearby stops (cached per spot) -> live arrivals + timetable for the
+ * nearest stops -> [buildRoutes] -> [UiState.Success]. Also owns settings, stars, the stop
+ * screen and bus tracking (Live Updates). Pure logic lives in BusMapping.kt / Commute.kt so it can
+ * be unit-tested without Android.
+ */
 class BusViewModel(application: Application) : AndroidViewModel(application) {
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(application)
 
