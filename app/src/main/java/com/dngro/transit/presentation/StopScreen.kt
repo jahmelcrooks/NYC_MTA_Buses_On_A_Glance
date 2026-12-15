@@ -57,7 +57,13 @@ internal fun StopScreen(
     val stopId = (state as? StopViewState.Success)?.stopId
     // Start with every route open: this screen is about one stop, so show everything at it.
     var expanded by remember(stopId) {
-        mutableStateOf((state as? StopViewState.Success)?.routes?.map { it.routeShortName }?.toSet().orEmpty())
+        mutableStateOf(
+            (state as? StopViewState.Success)
+                ?.routes
+                ?.map { it.routeShortName }
+                ?.toSet()
+                .orEmpty(),
+        )
     }
 
     Scaffold(
@@ -66,47 +72,51 @@ internal fun StopScreen(
         positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
     ) {
         when (state) {
-            null, is StopViewState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(indicatorColor = MtaPastelBlue, trackColor = MtaPastelBlue.copy(alpha = 0.2f))
-            }
-            is StopViewState.Error -> Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = state.message, textAlign = TextAlign.Center, style = MaterialTheme.typography.body2)
-                Spacer(modifier = Modifier.height(8.dp))
-                CompactButton(onClick = onBack) { Icon(Icons.Default.Close, contentDescription = "Back") }
-            }
-            is StopViewState.Success -> ScalingLazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(listState),
-            ) {
-                item { ListHeader { Text(state.stopName, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
-                items(state.routes) { route ->
-                    BusRouteGroup(
-                        route = route,
-                        expandedRouteIds = expanded,
-                        now = now,
-                        display = display,
-                        alertKeys = alertKeys,
-                        onRouteToggle = {
-                            expanded = if (route.routeShortName in expanded) {
-                                expanded - route.routeShortName
-                            } else {
-                                expanded + route.routeShortName
-                            }
-                        },
-                        onFavoriteToggle = { direction -> onFavoriteToggle(route, direction) },
-                        onAlertToggle = { direction -> onAlert(route, direction) },
-                        onStopClick = null,
-                    )
+            null, is StopViewState.Loading ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(indicatorColor = MtaPastelBlue, trackColor = MtaPastelBlue.copy(alpha = 0.2f))
                 }
-                item {
-                    CompactButton(onClick = onBack) { Icon(Icons.Default.Close, contentDescription = "Close") }
+            is StopViewState.Error ->
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(text = state.message, textAlign = TextAlign.Center, style = MaterialTheme.typography.body2)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    CompactButton(onClick = onBack) { Icon(Icons.Default.Close, contentDescription = "Back") }
                 }
-            }
+            is StopViewState.Success ->
+                ScalingLazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(listState),
+                ) {
+                    item { ListHeader { Text(state.stopName, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
+                    items(state.routes) { route ->
+                        BusRouteGroup(
+                            route = route,
+                            expandedRouteIds = expanded,
+                            now = now,
+                            display = display,
+                            alertKeys = alertKeys,
+                            onRouteToggle = {
+                                expanded =
+                                    if (route.routeShortName in expanded) {
+                                        expanded - route.routeShortName
+                                    } else {
+                                        expanded + route.routeShortName
+                                    }
+                            },
+                            onFavoriteToggle = { direction -> onFavoriteToggle(route, direction) },
+                            onAlertToggle = { direction -> onAlert(route, direction) },
+                            onStopClick = null,
+                        )
+                    }
+                    item {
+                        CompactButton(onClick = onBack) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                    }
+                }
         }
     }
 }

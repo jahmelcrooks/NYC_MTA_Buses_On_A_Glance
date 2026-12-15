@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,19 +38,20 @@ class MainActivity : ComponentActivity() {
     /** Bumped by the system about once a minute in ambient mode, where timers don't run. */
     private var ambientTick by mutableIntStateOf(0)
 
-    private val ambientCallback = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
-        override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
-            isAmbient = true
-        }
+    private val ambientCallback =
+        object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+            override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+                isAmbient = true
+            }
 
-        override fun onExitAmbient() {
-            isAmbient = false
-        }
+            override fun onExitAmbient() {
+                isAmbient = false
+            }
 
-        override fun onUpdateAmbient() {
-            ambientTick++
+            override fun onUpdateAmbient() {
+                ambientTick++
+            }
         }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -67,11 +67,12 @@ class MainActivity : ComponentActivity() {
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val ambient = isAmbient
                 var hasPermission by remember { mutableStateOf(context.hasLocationPermission()) }
-                val permissionLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestMultiplePermissions(),
-                ) { permissions ->
-                    hasPermission = permissions.values.any { it }
-                }
+                val permissionLauncher =
+                    rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestMultiplePermissions(),
+                    ) { permissions ->
+                        hasPermission = permissions.values.any { it }
+                    }
 
                 // Ask straight away on first launch, but only if we don't already have it.
                 LaunchedEffect(Unit) {
@@ -132,10 +133,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal val LOCATION_PERMISSIONS = arrayOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
-    Manifest.permission.ACCESS_COARSE_LOCATION,
-)
+internal val LOCATION_PERMISSIONS =
+    arrayOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+    )
 
 /** While the screen is on, check this often whether the results are old enough to refresh. */
 internal const val AUTO_REFRESH_CHECK_MS = 30_000L

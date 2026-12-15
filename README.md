@@ -65,6 +65,10 @@ Open the project in **Android Studio**, select your Wear OS device or emulator, 
 
 ---
 
+## 🤝 Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up and [ARCHITECTURE.md](ARCHITECTURE.md) for a map of the code.
+
 ## 🚀 Releasing
 
 Signed Play Store bundles and APKs are built by GitHub Actions. See [RELEASING.md](RELEASING.md) for setup and the Play Console checklist, and [PRIVACY.md](PRIVACY.md) for the privacy policy.

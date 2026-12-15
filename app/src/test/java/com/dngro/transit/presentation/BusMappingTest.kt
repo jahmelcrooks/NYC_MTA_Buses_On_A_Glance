@@ -13,11 +13,12 @@ import org.junit.Test
 import java.time.Instant
 
 class BusMappingTest {
-
     private val now = Instant.parse("2026-11-11T19:21:00Z")
 
-    private fun stop(id: String, name: String) =
-        MtaStop(id = id, name = name, lat = 40.7, lon = -73.9)
+    private fun stop(
+        id: String,
+        name: String,
+    ) = MtaStop(id = id, name = name, lat = 40.7, lon = -73.9)
 
     private fun journey(
         route: String,
@@ -29,26 +30,31 @@ class BusMappingTest {
         lineName = route,
         destinationName = destination,
         vehicleRef = vehicle,
-        monitoredCall = MonitoredCall(
-            extensions = distance?.let { Extensions(Distances(it)) },
-            expectedArrivalTime = expected,
-        ),
+        monitoredCall =
+            MonitoredCall(
+                extensions = distance?.let { Extensions(Distances(it)) },
+                expectedArrivalTime = expected,
+            ),
     )
 
     @Test
     fun nearestStopWins_andSameBusIsNotListedTwice() {
-        val near = StopArrivals(
-            stop("MTA_1", "Near St"), 100f,
-            listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
-        )
-        val far = StopArrivals(
-            stop("MTA_2", "Far St"), 300f,
-            listOf(
-                // Same physical bus V1, reaching the next stop two minutes later.
-                journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:27:00.000-05:00"),
-                journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:30:00.000-05:00"),
-            ),
-        )
+        val near =
+            StopArrivals(
+                stop("MTA_1", "Near St"),
+                100f,
+                listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
+            )
+        val far =
+            StopArrivals(
+                stop("MTA_2", "Far St"),
+                300f,
+                listOf(
+                    // Same physical bus V1, reaching the next stop two minutes later.
+                    journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:27:00.000-05:00"),
+                    journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:30:00.000-05:00"),
+                ),
+            )
 
         val routes = buildRoutes(listOf(far, near), emptyMap(), emptySet(), 15)
 
@@ -61,14 +67,18 @@ class BusMappingTest {
 
     @Test
     fun routeNotServedByNearestStop_usesTheNextStopThatHasIt() {
-        val near = StopArrivals(
-            stop("MTA_1", "Near St"), 100f,
-            listOf(journey("B44", "SHEEPSHEAD", "V1", "2026-11-11T14:25:00.000-05:00")),
-        )
-        val far = StopArrivals(
-            stop("MTA_2", "Far St"), 300f,
-            listOf(journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:26:00.000-05:00")),
-        )
+        val near =
+            StopArrivals(
+                stop("MTA_1", "Near St"),
+                100f,
+                listOf(journey("B44", "SHEEPSHEAD", "V1", "2026-11-11T14:25:00.000-05:00")),
+            )
+        val far =
+            StopArrivals(
+                stop("MTA_2", "Far St"),
+                300f,
+                listOf(journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:26:00.000-05:00")),
+            )
 
         val routes = buildRoutes(listOf(near, far), emptyMap(), emptySet(), 15)
 
@@ -78,14 +88,18 @@ class BusMappingTest {
 
     @Test
     fun starredDirectionSortsItsRouteFirst_andIsMarkedPinned() {
-        val near = StopArrivals(
-            stop("MTA_1", "Near St"), 100f,
-            listOf(journey("B44", "SHEEPSHEAD", "V1", "2026-11-11T14:25:00.000-05:00")),
-        )
-        val far = StopArrivals(
-            stop("MTA_2", "Far St"), 300f,
-            listOf(journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:26:00.000-05:00")),
-        )
+        val near =
+            StopArrivals(
+                stop("MTA_1", "Near St"),
+                100f,
+                listOf(journey("B44", "SHEEPSHEAD", "V1", "2026-11-11T14:25:00.000-05:00")),
+            )
+        val far =
+            StopArrivals(
+                stop("MTA_2", "Far St"),
+                300f,
+                listOf(journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:26:00.000-05:00")),
+            )
 
         val starred = setOf(favoriteKey("MTA_2", "B41", "DOWNTOWN"))
         val routes = buildRoutes(listOf(near, far), emptyMap(), starred, 15)
@@ -98,32 +112,45 @@ class BusMappingTest {
 
     @Test
     fun starAtADifferentStop_doesNotMarkThisStop() {
-        val entry = StopArrivals(
-            stop("MTA_9", "Other St"), 100f,
-            listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
-        )
+        val entry =
+            StopArrivals(
+                stop("MTA_9", "Other St"),
+                100f,
+                listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
+            )
 
-        val routes = buildRoutes(
-            listOf(entry), emptyMap(), setOf(favoriteKey("MTA_2", "B41", "DOWNTOWN")), 15,
-        )
+        val routes =
+            buildRoutes(
+                listOf(entry),
+                emptyMap(),
+                setOf(favoriteKey("MTA_2", "B41", "DOWNTOWN")),
+                15,
+            )
 
         assertTrue(!routes.single().isPinned)
     }
 
     @Test
     fun starredFartherStop_staysVisibleEvenThoughANearerStopHasTheSameRoute() {
-        val near = StopArrivals(
-            stop("MTA_1", "Near St"), 100f,
-            listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
-        )
-        val far = StopArrivals(
-            stop("MTA_2", "Far St"), 300f,
-            listOf(journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:30:00.000-05:00")),
-        )
+        val near =
+            StopArrivals(
+                stop("MTA_1", "Near St"),
+                100f,
+                listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
+            )
+        val far =
+            StopArrivals(
+                stop("MTA_2", "Far St"),
+                300f,
+                listOf(journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:30:00.000-05:00")),
+            )
 
         val starred = setOf(favoriteKey("MTA_2", "B41", "DOWNTOWN"))
-        val direction = buildRoutes(listOf(near, far), emptyMap(), starred, 15)
-            .single().directions.single()
+        val direction =
+            buildRoutes(listOf(near, far), emptyMap(), starred, 15)
+                .single()
+                .directions
+                .single()
 
         assertEquals("Far St", direction.stopName)
         assertTrue(direction.isPinned)
@@ -131,17 +158,22 @@ class BusMappingTest {
 
     @Test
     fun upcoming_dropsBusesThatAlreadyLeft_butKeepsUnpredictedOnes() {
-        val entry = StopArrivals(
-            stop("MTA_1", "Near St"), 100f,
-            listOf(
-                journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:15:00.000-05:00"), // 19:15Z, gone
-                journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:25:00.000-05:00"), // 19:25Z
-                journey("B41", "DOWNTOWN", "V3", null),
-            ),
-        )
+        val entry =
+            StopArrivals(
+                stop("MTA_1", "Near St"),
+                100f,
+                listOf(
+                    journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:15:00.000-05:00"), // 19:15Z, gone
+                    journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:25:00.000-05:00"), // 19:25Z
+                    journey("B41", "DOWNTOWN", "V3", null),
+                ),
+            )
 
-        val direction = buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
-            .single().directions.single()
+        val direction =
+            buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
+                .single()
+                .directions
+                .single()
 
         assertEquals(2, direction.upcoming(now).size)
         assertNull(direction.upcoming(now).last().expected)
@@ -149,29 +181,43 @@ class BusMappingTest {
 
     @Test
     fun sameVehicleTwiceAtOneStop_isListedOnce() {
-        val entry = StopArrivals(
-            stop("MTA_1", "A"), 50f,
-            listOf(
-                journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00"),
-                journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:30.000-05:00"),
-            ),
-        )
+        val entry =
+            StopArrivals(
+                stop("MTA_1", "A"),
+                50f,
+                listOf(
+                    journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00"),
+                    journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:30.000-05:00"),
+                ),
+            )
 
         val routes = buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
 
-        assertEquals(1, routes.single().directions.single().arrivals.size)
+        assertEquals(
+            1,
+            routes
+                .single()
+                .directions
+                .single()
+                .arrivals.size,
+        )
     }
 
     @Test
     fun arrivalsAreSortedAndCappedAtFive() {
-        val journeys = (1..7).map { i ->
-            // Deliberately in reverse time order: V7 arrives first.
-            journey("B41", "DOWNTOWN", "V$i", "2026-11-11T14:%02d:00.000-05:00".format(28 - i))
-        }
+        val journeys =
+            (1..7).map { i ->
+                // Deliberately in reverse time order: V7 arrives first.
+                journey("B41", "DOWNTOWN", "V$i", "2026-11-11T14:%02d:00.000-05:00".format(28 - i))
+            }
         val entry = StopArrivals(stop("MTA_1", "A"), 50f, journeys)
 
-        val arrivals = buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
-            .single().directions.single().arrivals
+        val arrivals =
+            buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
+                .single()
+                .directions
+                .single()
+                .arrivals
 
         assertEquals(5, arrivals.size)
         assertEquals(Instant.parse("2026-11-11T19:21:00Z"), arrivals.first().expected)
@@ -180,16 +226,22 @@ class BusMappingTest {
 
     @Test
     fun busWithoutPrediction_sortsLastAndHasNoExpectedTime() {
-        val entry = StopArrivals(
-            stop("MTA_1", "A"), 50f,
-            listOf(
-                journey("B41", "DOWNTOWN", "V1", null),
-                journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:25:00.000-05:00"),
-            ),
-        )
+        val entry =
+            StopArrivals(
+                stop("MTA_1", "A"),
+                50f,
+                listOf(
+                    journey("B41", "DOWNTOWN", "V1", null),
+                    journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:25:00.000-05:00"),
+                ),
+            )
 
-        val arrivals = buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
-            .single().directions.single().arrivals
+        val arrivals =
+            buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
+                .single()
+                .directions
+                .single()
+                .arrivals
 
         assertEquals(Instant.parse("2026-11-11T19:25:00Z"), arrivals[0].expected)
         assertNull(arrivals[1].expected)
@@ -197,13 +249,15 @@ class BusMappingTest {
 
     @Test
     fun blankRouteIsDropped_andBlankDestinationBecomesUnknown() {
-        val entry = StopArrivals(
-            stop("MTA_1", "A"), 50f,
-            listOf(
-                journey("", "NOWHERE", "V0", "2026-11-11T14:25:00.000-05:00"),
-                journey("B41", "", "V1", "2026-11-11T14:25:00.000-05:00"),
-            ),
-        )
+        val entry =
+            StopArrivals(
+                stop("MTA_1", "A"),
+                50f,
+                listOf(
+                    journey("", "NOWHERE", "V0", "2026-11-11T14:25:00.000-05:00"),
+                    journey("B41", "", "V1", "2026-11-11T14:25:00.000-05:00"),
+                ),
+            )
 
         val routes = buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
 
@@ -213,16 +267,22 @@ class BusMappingTest {
 
     @Test
     fun approachingBecomesEta_otherDistanceTextIsKept() {
-        val entry = StopArrivals(
-            stop("MTA_1", "A"), 50f,
-            listOf(
-                journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:22:00.000-05:00", distance = "approaching"),
-                journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:30:00.000-05:00", distance = "1.2 miles away"),
-            ),
-        )
+        val entry =
+            StopArrivals(
+                stop("MTA_1", "A"),
+                50f,
+                listOf(
+                    journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:22:00.000-05:00", distance = "approaching"),
+                    journey("B41", "DOWNTOWN", "V2", "2026-11-11T14:30:00.000-05:00", distance = "1.2 miles away"),
+                ),
+            )
 
-        val arrivals = buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
-            .single().directions.single().arrivals
+        val arrivals =
+            buildRoutes(listOf(entry), emptyMap(), emptySet(), 15)
+                .single()
+                .directions
+                .single()
+                .arrivals
 
         assertEquals("ETA", arrivals[0].distanceText)
         assertEquals("1.2 miles away", arrivals[1].distanceText)
@@ -230,10 +290,12 @@ class BusMappingTest {
 
     @Test
     fun longRouteNameIsTrimmedAtDash() {
-        val entry = StopArrivals(
-            stop("MTA_1", "A"), 50f,
-            listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
-        )
+        val entry =
+            StopArrivals(
+                stop("MTA_1", "A"),
+                50f,
+                listOf(journey("B41", "DOWNTOWN", "V1", "2026-11-11T14:25:00.000-05:00")),
+            )
 
         val routes = buildRoutes(listOf(entry), mapOf("B41" to "Flatbush - Downtown Brooklyn"), emptySet(), 15)
 

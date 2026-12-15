@@ -59,21 +59,25 @@ object ArrivalAlerts {
         arrival: BusArrivalDetail,
     ) {
         val eta = arrival.expected ?: return
-        val bus = TrackedBus(
-            key = key,
-            stopId = stopId,
-            stopName = stopName,
-            route = route,
-            destination = destination,
-            etaMillis = eta.toEpochMilli(),
-            live = arrival.live,
-            startedAtMillis = System.currentTimeMillis(),
-        )
+        val bus =
+            TrackedBus(
+                key = key,
+                stopId = stopId,
+                stopName = stopName,
+                route = route,
+                destination = destination,
+                etaMillis = eta.toEpochMilli(),
+                live = arrival.live,
+                startedAtMillis = System.currentTimeMillis(),
+            )
         AppPrefs.saveTrackedBus(context, bus)
         step(context, bus)
     }
 
-    fun cancel(context: Context, @Suppress("UNUSED_PARAMETER") key: String? = null) {
+    fun cancel(
+        context: Context,
+        @Suppress("UNUSED_PARAMETER") key: String? = null,
+    ) {
         AppPrefs.saveTrackedBus(context, null)
         context.getSystemService(AlarmManager::class.java)?.cancel(refreshIntent(context))
         NotificationManagerCompat.from(context).cancel(LIVE_NOTIFICATION_ID)
@@ -89,12 +93,13 @@ object ArrivalAlerts {
             cancel(context)
             return emptySet()
         }
-        val alarmSet = PendingIntent.getBroadcast(
-            context,
-            1,
-            Intent(context, ArrivalAlertReceiver::class.java).setAction(ACTION_REFRESH),
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        ) != null
+        val alarmSet =
+            PendingIntent.getBroadcast(
+                context,
+                1,
+                Intent(context, ArrivalAlertReceiver::class.java).setAction(ACTION_REFRESH),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            ) != null
         if (!alarmSet) step(context, bus)
         return setOf(bus.key)
     }
@@ -110,12 +115,15 @@ object ArrivalAlerts {
         if (exactAlarmsAllowed(context) || AppPrefs.askedForExactAlarms(context)) return
         AppPrefs.setAskedForExactAlarms(context)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-            .setData(android.net.Uri.parse("package:${context.packageName}"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent =
+            Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                .setData(android.net.Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             context.startActivity(intent)
-            android.widget.Toast.makeText(context, "Allow alarms so the bus countdown stays on time", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast
+                .makeText(context, "Allow alarms so the bus countdown stays on time", android.widget.Toast.LENGTH_LONG)
+                .show()
         } catch (e: android.content.ActivityNotFoundException) {
             // Some watches have no such screen; tracking still works, refreshes may just run late.
         }
@@ -125,38 +133,51 @@ object ArrivalAlerts {
     internal suspend fun refresh(context: Context) {
         val tracked = AppPrefs.loadTrackedBus(context) ?: return
         val now = Instant.now()
-        val updated = withTimeoutOrNull(REFRESH_TIMEOUT_MS) { latestPrediction(context, tracked, now) }
-            ?: tracked // offline or slow: keep the last prediction; the chip keeps counting down
+        val updated =
+            withTimeoutOrNull(REFRESH_TIMEOUT_MS) { latestPrediction(context, tracked, now) }
+                ?: tracked // offline or slow: keep the last prediction; the chip keeps counting down
         // A newer start() may have replaced the bus while this refresh was fetching.
         if (AppPrefs.loadTrackedBus(context)?.key != tracked.key) return
         AppPrefs.saveTrackedBus(context, updated)
         step(context, updated)
     }
 
-    private suspend fun latestPrediction(context: Context, bus: TrackedBus, now: Instant): TrackedBus? = try {
-        val repository = BusRepositories.forContext(context)
-        val monitoring = repository.getStopMonitoring(bus.stopId)
-        val schedule = ScheduleCache.get(repository, bus.stopId, timeoutMs = 4_000L)
-        val arrivals = buildRoutes(
-            stopArrivals = listOf(
-                StopArrivals(MtaStop(id = bus.stopId, name = bus.stopName), 0f, monitoring.journeys, monitoring.alerts, schedule),
-            ),
-            routeLongNames = emptyMap(),
-            favoriteKeys = emptySet(),
-            maxRoutes = Int.MAX_VALUE,
-            now = now,
-        ).firstOrNull { it.routeShortName == bus.route }
-            ?.directions?.firstOrNull { it.destinationName == bus.destination }
-            ?.arrivals.orEmpty()
-        val same = followSameBus(arrivals, Instant.ofEpochMilli(bus.etaMillis), now)
-        same?.expected?.let { bus.copy(etaMillis = it.toEpochMilli(), live = same.live) }
-    } catch (e: Exception) {
-        Log.w(TAG, "Refresh failed: ${e.message}")
-        null
-    }
+    private suspend fun latestPrediction(
+        context: Context,
+        bus: TrackedBus,
+        now: Instant,
+    ): TrackedBus? =
+        try {
+            val repository = BusRepositories.forContext(context)
+            val monitoring = repository.getStopMonitoring(bus.stopId)
+            val schedule = ScheduleCache.get(repository, bus.stopId, timeoutMs = 4_000L)
+            val arrivals =
+                buildRoutes(
+                    stopArrivals =
+                        listOf(
+                            StopArrivals(MtaStop(id = bus.stopId, name = bus.stopName), 0f, monitoring.journeys, monitoring.alerts, schedule),
+                        ),
+                    routeLongNames = emptyMap(),
+                    favoriteKeys = emptySet(),
+                    maxRoutes = Int.MAX_VALUE,
+                    now = now,
+                ).firstOrNull { it.routeShortName == bus.route }
+                    ?.directions
+                    ?.firstOrNull { it.destinationName == bus.destination }
+                    ?.arrivals
+                    .orEmpty()
+            val same = followSameBus(arrivals, Instant.ofEpochMilli(bus.etaMillis), now)
+            same?.expected?.let { bus.copy(etaMillis = it.toEpochMilli(), live = same.live) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Refresh failed: ${e.message}")
+            null
+        }
 
     /** Applies the tracking rules: show / buzz / finish, then schedule the next refresh. */
-    private fun step(context: Context, bus: TrackedBus) {
+    private fun step(
+        context: Context,
+        bus: TrackedBus,
+    ) {
         val now = Instant.now()
         when (trackStep(bus, now)) {
             TrackStep.FINISH -> {
@@ -177,49 +198,64 @@ object ArrivalAlerts {
         }
     }
 
-    private fun showLiveUpdate(context: Context, bus: TrackedBus, now: Instant) {
+    private fun showLiveUpdate(
+        context: Context,
+        bus: TrackedBus,
+        now: Instant,
+    ) {
         ensureChannels(context)
         val eta = Instant.ofEpochMilli(bus.etaMillis)
         val minutes = minutesUntil(eta, now)
         val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.US).withZone(ZoneId.systemDefault()).format(eta)
         val title = if (minutes <= 0L) "${bus.route} arriving now" else "${bus.route} in $minutes min"
         val source = if (bus.live) "Live" else "Scheduled"
-        val builder = NotificationCompat.Builder(context, LIVE_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_bus_notification)
-            .setContentTitle(title)
-            .setContentText("to ${bus.destination} · ${bus.stopName}")
-            .setSubText("$source · arrives $clock")
-            // The system counts down to this time on the status chip and in the notification.
-            .setWhen(bus.etaMillis)
-            .setShowWhen(true)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setRequestPromotedOngoing(true)
-            .setContentIntent(openAppIntent(context))
-            .setDeleteIntent(stopIntent(context))
-            .addAction(0, "Stop", stopIntent(context))
+        val builder =
+            NotificationCompat
+                .Builder(context, LIVE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_bus_notification)
+                .setContentTitle(title)
+                .setContentText("to ${bus.destination} · ${bus.stopName}")
+                .setSubText("$source · arrives $clock")
+                // The system counts down to this time on the status chip and in the notification.
+                .setWhen(bus.etaMillis)
+                .setShowWhen(true)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setRequestPromotedOngoing(true)
+                .setContentIntent(openAppIntent(context))
+                .setDeleteIntent(stopIntent(context))
+                .addAction(0, "Stop", stopIntent(context))
         shortChipText(bus, now)?.let { builder.setShortCriticalText(it) }
         post(context, LIVE_NOTIFICATION_ID, builder.build())
     }
 
-    private fun buzz(context: Context, bus: TrackedBus) {
+    private fun buzz(
+        context: Context,
+        bus: TrackedBus,
+    ) {
         ensureChannels(context)
-        val notification = NotificationCompat.Builder(context, BUZZ_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_bus_notification)
-            .setContentTitle("${bus.route} is almost here")
-            .setContentText("to ${bus.destination} · about 2 min to ${bus.stopName}")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setVibrate(longArrayOf(0, 300, 150, 300))
-            .setAutoCancel(true)
-            .setContentIntent(openAppIntent(context))
-            .build()
+        val notification =
+            NotificationCompat
+                .Builder(context, BUZZ_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_bus_notification)
+                .setContentTitle("${bus.route} is almost here")
+                .setContentText("to ${bus.destination} · about 2 min to ${bus.stopName}")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVibrate(longArrayOf(0, 300, 150, 300))
+                .setAutoCancel(true)
+                .setContentIntent(openAppIntent(context))
+                .build()
         post(context, BUZZ_NOTIFICATION_ID, notification)
     }
 
-    private fun post(context: Context, id: Int, notification: android.app.Notification) {
+    private fun post(
+        context: Context,
+        id: Int,
+        notification: android.app.Notification,
+    ) {
         try {
             NotificationManagerCompat.from(context).notify(id, notification)
         } catch (e: SecurityException) {
@@ -244,7 +280,10 @@ object ArrivalAlerts {
         )
     }
 
-    private fun scheduleRefresh(context: Context, inSeconds: Long) {
+    private fun scheduleRefresh(
+        context: Context,
+        inSeconds: Long,
+    ) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val at = System.currentTimeMillis() + inSeconds * 1000
         val pending = refreshIntent(context)
@@ -288,7 +327,10 @@ object ArrivalAlerts {
 
 /** Refresh alarms and the notification's Stop button / swipe-away. */
 class ArrivalAlertReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         when (intent.action) {
             ArrivalAlerts.ACTION_STOP -> ArrivalAlerts.cancel(context)
             ArrivalAlerts.ACTION_REFRESH -> {

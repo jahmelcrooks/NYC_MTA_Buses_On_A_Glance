@@ -96,15 +96,19 @@ object StringOrArraySerializer : KSerializer<String> {
         return when (val element = input.decodeJsonElement()) {
             is JsonNull -> ""
             is JsonPrimitive -> element.content
-            is JsonArray -> (element.firstOrNull() as? JsonPrimitive)
-                ?.takeUnless { it is JsonNull }
-                ?.content
-                .orEmpty()
+            is JsonArray ->
+                (element.firstOrNull() as? JsonPrimitive)
+                    ?.takeUnless { it is JsonNull }
+                    ?.content
+                    .orEmpty()
             else -> ""
         }
     }
 
-    override fun serialize(encoder: Encoder, value: String) {
+    override fun serialize(
+        encoder: Encoder,
+        value: String,
+    ) {
         encoder.encodeString(value)
     }
 }
@@ -113,21 +117,15 @@ object StringOrArraySerializer : KSerializer<String> {
 data class MonitoredVehicleJourney(
     @Serializable(with = StringOrArraySerializer::class)
     @SerialName("PublishedLineName") val lineName: String = "",
-
     @Serializable(with = StringOrArraySerializer::class)
     @SerialName("DestinationName") val destinationName: String = "",
-
     @SerialName("VehicleRef") val vehicleRef: String? = null,
-
     /** "seatsAvailable", "standingAvailable" or "full", on buses that report it. Kept raw: see Crowding.kt. */
     @SerialName("Occupancy") val occupancy: JsonElement? = null,
-
     /** "layover" (waiting at the terminal) or "prevTrip" (still on its previous trip), else absent. */
     @SerialName("ProgressStatus") val progressStatus: JsonElement? = null,
-
     /** Holds DatedVehicleJourneyRef, the trip id, used to match a live bus to its timetable entry. */
     @SerialName("FramedVehicleJourneyRef") val framedVehicleJourneyRef: JsonElement? = null,
-
     @SerialName("MonitoredCall") val monitoredCall: MonitoredCall = MonitoredCall(),
 )
 
@@ -140,7 +138,6 @@ data class MonitoredCall(
 @Serializable
 data class Extensions(
     @SerialName("Distances") val distances: Distances? = null,
-
     /** EstimatedPassengerCount / EstimatedPassengerCapacity on buses with counters. Kept raw: see Crowding.kt. */
     @SerialName("Capacities") val capacities: JsonElement? = null,
 )

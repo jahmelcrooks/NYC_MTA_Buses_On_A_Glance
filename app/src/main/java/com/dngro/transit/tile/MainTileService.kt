@@ -38,6 +38,7 @@ private const val RESOURCES_VERSION = "1"
 /** The tile has a short time budget; give up on the network well before it runs out. */
 private const val FETCH_TIMEOUT_MS = 8_000L
 private const val SCHEDULE_TIMEOUT_MS = 2_500L
+
 /** New predictions every 2 minutes; in between, the timeline below keeps the minutes counting down. */
 private const val FRESHNESS_MS = 120_000L
 
@@ -60,10 +61,10 @@ private val CARD = argb(0xFF222327.toInt())
  */
 @OptIn(ExperimentalHorologistApi::class)
 class MainTileService : SuspendingTileService() {
-
     override suspend fun resourcesRequest(
         requestParams: RequestBuilders.ResourcesRequest,
-    ) = ResourceBuilders.Resources.Builder()
+    ) = ResourceBuilders.Resources
+        .Builder()
         .setVersion(RESOURCES_VERSION)
         .build()
 
@@ -77,16 +78,17 @@ class MainTileService : SuspendingTileService() {
         // Bigger screens fit three cards; on smaller ones two, so each still has room for details.
         val maxCards = if (device.screenHeightDp >= 225) 3 else 2
 
-        val statuses: List<FavoriteStatus> = if (favorites.isEmpty() || !hasKey) {
-            emptyList()
-        } else {
-            val repository = BusRepositories.forContext(context)
-            withTimeoutOrNull(FETCH_TIMEOUT_MS) {
-                loadFavoriteStatuses(repository, favorites, maxCards) { stopId ->
-                    ScheduleCache.get(repository, stopId, SCHEDULE_TIMEOUT_MS)
-                }
-            } ?: favorites.take(maxCards).map { FavoriteStatus(it, null) }
-        }
+        val statuses: List<FavoriteStatus> =
+            if (favorites.isEmpty() || !hasKey) {
+                emptyList()
+            } else {
+                val repository = BusRepositories.forContext(context)
+                withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+                    loadFavoriteStatuses(repository, favorites, maxCards) { stopId ->
+                        ScheduleCache.get(repository, stopId, SCHEDULE_TIMEOUT_MS)
+                    }
+                } ?: favorites.take(maxCards).map { FavoriteStatus(it, null) }
+            }
         // Taken after the fetch (which can take seconds) so the minutes shown are current.
         val now = Instant.now()
 
@@ -94,22 +96,24 @@ class MainTileService : SuspendingTileService() {
         val entries = if (statuses.isEmpty()) 1 else TIMELINE_MINUTES
         for (minute in 0 until entries) {
             val at = now.plusSeconds(minute * 60L)
-            val entry = TimelineBuilders.TimelineEntry.Builder()
-                .setLayout(
-                    LayoutElementBuilders.Layout.Builder()
-                        .setRoot(
-                            tileLayout(
-                                deviceParameters = device,
-                                context = context,
-                                hasFavorites = favorites.isNotEmpty(),
-                                hasKey = hasKey,
-                                cards = statuses.map { tileCard(it, at) },
-                                showDetails = maxCards <= 2 || statuses.size <= 2,
-                                hiddenCount = (favorites.size - statuses.size).coerceAtLeast(0),
-                            ),
-                        )
-                        .build(),
-                )
+            val entry =
+                TimelineBuilders.TimelineEntry
+                    .Builder()
+                    .setLayout(
+                        LayoutElementBuilders.Layout
+                            .Builder()
+                            .setRoot(
+                                tileLayout(
+                                    deviceParameters = device,
+                                    context = context,
+                                    hasFavorites = favorites.isNotEmpty(),
+                                    hasKey = hasKey,
+                                    cards = statuses.map { tileCard(it, at) },
+                                    showDetails = maxCards <= 2 || statuses.size <= 2,
+                                    hiddenCount = (favorites.size - statuses.size).coerceAtLeast(0),
+                                ),
+                            ).build(),
+                    )
             if (entries > 1) {
                 val validity = TimelineBuilders.TimeInterval.Builder().setStartMillis(at.toEpochMilli())
                 // The last entry stays up until the next refresh.
@@ -119,7 +123,8 @@ class MainTileService : SuspendingTileService() {
             timeline.addTimelineEntry(entry.build())
         }
 
-        return TileBuilders.Tile.Builder()
+        return TileBuilders.Tile
+            .Builder()
             .setResourcesVersion(RESOURCES_VERSION)
             .setTileTimeline(timeline.build())
             .setFreshnessIntervalMillis(FRESHNESS_MS)
@@ -136,9 +141,11 @@ private fun tileLayout(
     showDetails: Boolean,
     hiddenCount: Int,
 ): LayoutElementBuilders.LayoutElement {
-    val content = Column.Builder()
-        .setWidth(expand())
-        .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+    val content =
+        Column
+            .Builder()
+            .setWidth(expand())
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
 
     when {
         !hasKey -> {
@@ -163,109 +170,137 @@ private fun tileLayout(
         }
     }
 
-    val modifiers = ModifiersBuilders.Modifiers.Builder()
-        .setClickable(
-            ModifiersBuilders.Clickable.Builder()
-                .setOnClick(
-                    ActionBuilders.LaunchAction.Builder()
-                        .setAndroidActivity(
-                            ActionBuilders.AndroidActivity.Builder()
-                                .setPackageName(context.packageName)
-                                .setClassName(MainActivity::class.java.name)
-                                .build(),
-                        )
-                        .build(),
-                )
-                .setId("tile_click")
-                .build(),
-        )
-        .build()
+    val modifiers =
+        ModifiersBuilders.Modifiers
+            .Builder()
+            .setClickable(
+                ModifiersBuilders.Clickable
+                    .Builder()
+                    .setOnClick(
+                        ActionBuilders.LaunchAction
+                            .Builder()
+                            .setAndroidActivity(
+                                ActionBuilders.AndroidActivity
+                                    .Builder()
+                                    .setPackageName(context.packageName)
+                                    .setClassName(MainActivity::class.java.name)
+                                    .build(),
+                            ).build(),
+                    ).setId("tile_click")
+                    .build(),
+            ).build()
 
-    return PrimaryLayout.Builder(deviceParameters)
+    return PrimaryLayout
+        .Builder(deviceParameters)
         .setResponsiveContentInsetEnabled(true)
         .setPrimaryLabelTextContent(label(context, "Starred Buses", Typography.TYPOGRAPHY_CAPTION1, BLUE))
         .setContent(
-            Column.Builder()
+            Column
+                .Builder()
                 .setWidth(expand())
                 .setModifiers(modifiers)
                 .addContent(content.build())
                 .build(),
-        )
-        .build()
+        ).build()
 }
 
 /** One starred bus on a rounded card, like the app's "Next bus" card. */
-private fun busCard(context: Context, card: TileCard, showDetails: Boolean): LayoutElementBuilders.LayoutElement {
+private fun busCard(
+    context: Context,
+    card: TileCard,
+    showDetails: Boolean,
+): LayoutElementBuilders.LayoutElement {
     val timesColor = if (card.live) WHITE else LIGHT_GRAY
-    val header = Row.Builder()
-        .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-        .addContent(dot(if (card.live) GREEN else DIM_GRAY))
-        .addContent(Spacer.Builder().setWidth(dp(5f)).build())
-        .addContent(label(context, card.route, Typography.TYPOGRAPHY_TITLE3, GOLD))
-        .addContent(Spacer.Builder().setWidth(dp(6f)).build())
-        .addContent(label(context, card.times, Typography.TYPOGRAPHY_BODY2, timesColor))
-        .build()
+    val header =
+        Row
+            .Builder()
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .addContent(dot(if (card.live) GREEN else DIM_GRAY))
+            .addContent(Spacer.Builder().setWidth(dp(5f)).build())
+            .addContent(label(context, card.route, Typography.TYPOGRAPHY_TITLE3, GOLD))
+            .addContent(Spacer.Builder().setWidth(dp(6f)).build())
+            .addContent(label(context, card.times, Typography.TYPOGRAPHY_BODY2, timesColor))
+            .build()
 
-    val body = Column.Builder()
-        .setWidth(expand())
-        .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)
-        .addContent(header)
-        .addContent(label(context, card.destination, Typography.TYPOGRAPHY_CAPTION2, LIGHT_GRAY))
+    val body =
+        Column
+            .Builder()
+            .setWidth(expand())
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)
+            .addContent(header)
+            .addContent(label(context, card.destination, Typography.TYPOGRAPHY_CAPTION2, LIGHT_GRAY))
     if (showDetails && card.detail.isNotEmpty()) {
-        val color = when {
-            card.hasAlert -> GOLD
-            card.crowding == Crowding.FULL -> RED
-            card.crowding == Crowding.STANDING -> GOLD
-            card.crowding == Crowding.SEATS -> GREEN
-            else -> LIGHT_GRAY
-        }
+        val color =
+            when {
+                card.hasAlert -> GOLD
+                card.crowding == Crowding.FULL -> RED
+                card.crowding == Crowding.STANDING -> GOLD
+                card.crowding == Crowding.SEATS -> GREEN
+                else -> LIGHT_GRAY
+            }
         body.addContent(label(context, card.detail, Typography.TYPOGRAPHY_CAPTION3, color))
     }
 
-    return LayoutElementBuilders.Box.Builder()
+    return LayoutElementBuilders.Box
+        .Builder()
         .setWidth(expand())
         .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)
         .setModifiers(
-            ModifiersBuilders.Modifiers.Builder()
+            ModifiersBuilders.Modifiers
+                .Builder()
                 .setBackground(
-                    ModifiersBuilders.Background.Builder()
+                    ModifiersBuilders.Background
+                        .Builder()
                         .setColor(CARD)
-                        .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(14f)).build())
-                        .build(),
-                )
-                .setPadding(
-                    ModifiersBuilders.Padding.Builder()
+                        .setCorner(
+                            ModifiersBuilders.Corner
+                                .Builder()
+                                .setRadius(dp(14f))
+                                .build(),
+                        ).build(),
+                ).setPadding(
+                    ModifiersBuilders.Padding
+                        .Builder()
                         .setStart(dp(10f))
                         .setEnd(dp(10f))
                         .setTop(dp(4f))
                         .setBottom(dp(5f))
                         .build(),
-                )
-                .build(),
-        )
-        .addContent(body.build())
+                ).build(),
+        ).addContent(body.build())
         .build()
 }
 
 /** Live (green) / scheduled (grey) marker. */
 private fun dot(color: ColorBuilders.ColorProp): LayoutElementBuilders.LayoutElement =
-    LayoutElementBuilders.Box.Builder()
+    LayoutElementBuilders.Box
+        .Builder()
         .setWidth(dp(6f))
         .setHeight(dp(6f))
         .setModifiers(
-            ModifiersBuilders.Modifiers.Builder()
+            ModifiersBuilders.Modifiers
+                .Builder()
                 .setBackground(
-                    ModifiersBuilders.Background.Builder()
+                    ModifiersBuilders.Background
+                        .Builder()
                         .setColor(color)
-                        .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(3f)).build())
-                        .build(),
-                )
-                .build(),
-        )
-        .build()
+                        .setCorner(
+                            ModifiersBuilders.Corner
+                                .Builder()
+                                .setRadius(dp(3f))
+                                .build(),
+                        ).build(),
+                ).build(),
+        ).build()
 
-private fun label(context: Context, text: String, typography: Int, color: ColorBuilders.ColorProp): Text =
-    Text.Builder(context, text)
+private fun label(
+    context: Context,
+    text: String,
+    typography: Int,
+    color: ColorBuilders.ColorProp,
+): Text =
+    Text
+        .Builder(context, text)
         .setTypography(typography)
         .setColor(color)
         .setMaxLines(1)

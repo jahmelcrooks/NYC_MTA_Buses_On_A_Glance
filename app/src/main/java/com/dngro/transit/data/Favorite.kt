@@ -17,25 +17,31 @@ data class Favorite(
     val key: String get() = favoriteKey(stopId, route, destination)
 }
 
-fun favoriteKey(stopId: String, route: String, destination: String): String =
-    "$stopId|$route|$destination"
+fun favoriteKey(
+    stopId: String,
+    route: String,
+    destination: String,
+): String = "$stopId|$route|$destination"
 
 /** Adds [favorite] if it isn't starred yet, otherwise removes it. Keeps the order stars were added. */
-internal fun withFavoriteToggled(current: List<Favorite>, favorite: Favorite): List<Favorite> =
+internal fun withFavoriteToggled(
+    current: List<Favorite>,
+    favorite: Favorite,
+): List<Favorite> =
     if (current.any { it.key == favorite.key }) {
         current.filterNot { it.key == favorite.key }
     } else {
         current + favorite
     }
 
-internal fun encodeFavorites(favorites: List<Favorite>): String =
-    AppPrefs.json.encodeToString(ListSerializer(Favorite.serializer()), favorites)
+internal fun encodeFavorites(favorites: List<Favorite>): String = AppPrefs.json.encodeToString(ListSerializer(Favorite.serializer()), favorites)
 
 /** Never throws: unreadable or missing data just means "no favorites". */
 internal fun decodeFavorites(raw: String?): List<Favorite> {
     if (raw.isNullOrBlank()) return emptyList()
     return try {
-        AppPrefs.json.decodeFromString(ListSerializer(Favorite.serializer()), raw)
+        AppPrefs.json
+            .decodeFromString(ListSerializer(Favorite.serializer()), raw)
             .filter { it.stopId.isNotBlank() && it.route.isNotBlank() }
     } catch (e: Exception) {
         emptyList()

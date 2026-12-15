@@ -22,20 +22,23 @@ object AppPrefs {
     private const val KEY_PLACES = "places_v1"
     private const val KEY_ALERTS = "arrival_alerts_v1"
 
-    internal val json = Json {
-        ignoreUnknownKeys = true
-        coerceInputValues = true
-    }
+    internal val json =
+        Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
     /** A key the user entered on the watch wins over the one compiled into the build. */
     fun apiKey(context: Context): String =
         prefs(context).getString(KEY_USER_API_KEY, null)?.takeIf { it.isNotBlank() }
             ?: BuildConfig.MTA_API_KEY
 
-    fun saveApiKey(context: Context, rawKey: String) {
+    fun saveApiKey(
+        context: Context,
+        rawKey: String,
+    ) {
         prefs(context).edit { putString(KEY_USER_API_KEY, cleanApiKey(rawKey)) }
     }
 
@@ -47,15 +50,20 @@ object AppPrefs {
         val p = prefs(context)
         return DisplayPrefs(
             metric = p.getBoolean(KEY_METRIC, false),
-            hour24 = if (p.contains(KEY_HOUR24)) {
-                p.getBoolean(KEY_HOUR24, false)
-            } else {
-                android.text.format.DateFormat.is24HourFormat(context)
-            },
+            hour24 =
+                if (p.contains(KEY_HOUR24)) {
+                    p.getBoolean(KEY_HOUR24, false)
+                } else {
+                    android.text.format.DateFormat
+                        .is24HourFormat(context)
+                },
         )
     }
 
-    fun saveDisplayPrefs(context: Context, display: DisplayPrefs) {
+    fun saveDisplayPrefs(
+        context: Context,
+        display: DisplayPrefs,
+    ) {
         prefs(context).edit {
             putBoolean(KEY_METRIC, display.metric)
             putBoolean(KEY_HOUR24, display.hour24)
@@ -64,15 +72,20 @@ object AppPrefs {
 
     fun loadPlaces(context: Context): List<SavedPlace> = decodePlaces(prefs(context).getString(KEY_PLACES, null))
 
-    fun savePlaces(context: Context, places: List<SavedPlace>) {
+    fun savePlaces(
+        context: Context,
+        places: List<SavedPlace>,
+    ) {
         prefs(context).edit { putString(KEY_PLACES, encodePlaces(places)) }
     }
 
     /** Pending buzz alerts as "key" to trigger time (epoch ms). The alarms themselves live in AlarmManager. */
-    fun loadAlerts(context: Context): Map<String, Long> =
-        decodeAlerts(prefs(context).getString(KEY_ALERTS, null))
+    fun loadAlerts(context: Context): Map<String, Long> = decodeAlerts(prefs(context).getString(KEY_ALERTS, null))
 
-    fun saveAlerts(context: Context, alerts: Map<String, Long>) {
+    fun saveAlerts(
+        context: Context,
+        alerts: Map<String, Long>,
+    ) {
         prefs(context).edit { putString(KEY_ALERTS, encodeAlerts(alerts)) }
     }
 
@@ -90,24 +103,37 @@ object AppPrefs {
     internal fun loadTrackedBus(context: Context): com.dngro.transit.alerts.TrackedBus? {
         val raw = prefs(context).getString(KEY_TRACKED_BUS, null) ?: return null
         return try {
-            json.decodeFromString(com.dngro.transit.alerts.TrackedBus.serializer(), raw)
+            json.decodeFromString(
+                com.dngro.transit.alerts.TrackedBus
+                    .serializer(),
+                raw,
+            )
         } catch (e: Exception) {
             null
         }
     }
 
-    internal fun saveTrackedBus(context: Context, bus: com.dngro.transit.alerts.TrackedBus?) {
+    internal fun saveTrackedBus(
+        context: Context,
+        bus: com.dngro.transit.alerts.TrackedBus?,
+    ) {
         prefs(context).edit {
             if (bus == null) {
                 remove(KEY_TRACKED_BUS)
             } else {
-                putString(KEY_TRACKED_BUS, json.encodeToString(com.dngro.transit.alerts.TrackedBus.serializer(), bus))
+                putString(
+                    KEY_TRACKED_BUS,
+                    json.encodeToString(
+                        com.dngro.transit.alerts.TrackedBus
+                            .serializer(),
+                        bus,
+                    ),
+                )
             }
         }
     }
 
-    fun hasUserApiKey(context: Context): Boolean =
-        !prefs(context).getString(KEY_USER_API_KEY, null).isNullOrBlank()
+    fun hasUserApiKey(context: Context): Boolean = !prefs(context).getString(KEY_USER_API_KEY, null).isNullOrBlank()
 
     fun searchRadiusMiles(context: Context): Double =
         normalizeRadiusMiles(
@@ -118,30 +144,40 @@ object AppPrefs {
             },
         )
 
-    fun saveSearchRadiusMiles(context: Context, miles: Double) {
+    fun saveSearchRadiusMiles(
+        context: Context,
+        miles: Double,
+    ) {
         prefs(context).edit { putFloat(KEY_RADIUS_MILES, normalizeRadiusMiles(miles).toFloat()) }
     }
 
-    fun loadFavorites(context: Context): List<Favorite> =
-        decodeFavorites(prefs(context).getString(KEY_FAVORITES, null))
+    fun loadFavorites(context: Context): List<Favorite> = decodeFavorites(prefs(context).getString(KEY_FAVORITES, null))
 
-    fun saveFavorites(context: Context, favorites: List<Favorite>) {
+    fun saveFavorites(
+        context: Context,
+        favorites: List<Favorite>,
+    ) {
         prefs(context).edit { putString(KEY_FAVORITES, encodeFavorites(favorites)) }
     }
 
     fun snapshotJson(context: Context): String? = prefs(context).getString(KEY_SNAPSHOT, null)
 
-    fun saveSnapshotJson(context: Context, raw: String) {
+    fun saveSnapshotJson(
+        context: Context,
+        raw: String,
+    ) {
         prefs(context).edit { putString(KEY_SNAPSHOT, raw) }
     }
 }
 
 /** Removes the whitespace and stray quotes that come from pasting or typing a key on a watch. */
-internal fun cleanApiKey(raw: String): String =
-    raw.filterNot { it.isWhitespace() }.trim('"', '\'')
+internal fun cleanApiKey(raw: String): String = raw.filterNot { it.isWhitespace() }.trim('"', '\'')
 
 /** Units and clock style. */
-data class DisplayPrefs(val metric: Boolean = false, val hour24: Boolean = false)
+data class DisplayPrefs(
+    val metric: Boolean = false,
+    val hour24: Boolean = false,
+)
 
 internal fun encodeAlerts(alerts: Map<String, Long>): String = AppPrefs.json.encodeToString(MapSerializer(String.serializer(), Long.serializer()), alerts)
 

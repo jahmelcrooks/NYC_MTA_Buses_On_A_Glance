@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,9 +62,10 @@ import com.dngro.transit.presentation.theme.MtaPastelBlue
 fun PermissionScreen(onAllow: () -> Unit) {
     Scaffold(timeText = { TimeText() }) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -84,10 +84,11 @@ fun PermissionScreen(onAllow: () -> Unit) {
             Chip(
                 onClick = onAllow,
                 label = { Text("Allow") },
-                colors = ChipDefaults.primaryChipColors(
-                    backgroundColor = MtaPastelBlue,
-                    contentColor = Color.Black,
-                ),
+                colors =
+                    ChipDefaults.primaryChipColors(
+                        backgroundColor = MtaPastelBlue,
+                        contentColor = Color.Black,
+                    ),
             )
         }
     }
@@ -98,14 +99,18 @@ fun PermissionScreen(onAllow: () -> Unit) {
  * to push it over adb instead.
  */
 @Composable
-internal fun ApiKeyScreen(onSave: (String) -> Unit, onCancel: () -> Unit) {
+internal fun ApiKeyScreen(
+    onSave: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
     var text by remember { mutableStateOf("") }
 
     Scaffold(timeText = { TimeText() }) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -116,11 +121,12 @@ internal fun ApiKeyScreen(onSave: (String) -> Unit, onCancel: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(6.dp))
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colors.surface)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colors.surface)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 BasicTextField(
                     value = text,
@@ -197,16 +203,18 @@ internal fun SettingsScreen(
                 Chip(
                     onClick = { onRadiusSelected(miles) },
                     label = { Text(radiusLabel(miles)) },
-                    icon = if (selected) {
-                        { Icon(Icons.Default.Check, contentDescription = "Selected", tint = Color.Black) }
-                    } else {
-                        null
-                    },
-                    colors = if (selected) {
-                        ChipDefaults.primaryChipColors(backgroundColor = MtaPastelBlue, contentColor = Color.Black)
-                    } else {
-                        ChipDefaults.secondaryChipColors()
-                    },
+                    icon =
+                        if (selected) {
+                            { Icon(Icons.Default.Check, contentDescription = "Selected", tint = Color.Black) }
+                        } else {
+                            null
+                        },
+                    colors =
+                        if (selected) {
+                            ChipDefaults.primaryChipColors(backgroundColor = MtaPastelBlue, contentColor = Color.Black)
+                        } else {
+                            ChipDefaults.secondaryChipColors()
+                        },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

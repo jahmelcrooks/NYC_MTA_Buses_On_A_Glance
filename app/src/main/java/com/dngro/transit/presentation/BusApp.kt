@@ -63,15 +63,19 @@ import com.dngro.transit.data.favoriteKey
 import com.dngro.transit.presentation.theme.MtaPastelBlue
 import com.dngro.transit.presentation.theme.MtaPastelGold
 import com.dngro.transit.presentation.theme.MtaPastelGreen
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.delay
 
 // Top-level UI: picks the screen (list, settings, API key, stop) and draws the bus list.
 
 @Composable
-fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int = 0) {
+fun BusApp(
+    viewModel: BusViewModel,
+    ambient: Boolean = false,
+    ambientTick: Int = 0,
+) {
     val listState = rememberScalingLazyListState()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
@@ -83,16 +87,17 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int =
 
     // Notification permission is only asked for when the user first taps a bell (Android 13+).
     var pendingAlert by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            pendingAlert?.invoke()
-        } else {
-            Toast.makeText(context, "Allow notifications to track buses", Toast.LENGTH_SHORT).show()
+    val notificationLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) {
+                pendingAlert?.invoke()
+            } else {
+                Toast.makeText(context, "Allow notifications to track buses", Toast.LENGTH_SHORT).show()
+            }
+            pendingAlert = null
         }
-        pendingAlert = null
-    }
     val onAlert: (BusRouteUiModel, BusDirectionUiModel) -> Unit = { route, direction ->
         val run = {
             val wasTracking = favoriteKey(direction.stopId, route.routeShortName, direction.destinationName) in alertKeys
@@ -105,10 +110,11 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int =
             }
         }
         val key = favoriteKey(direction.stopId, route.routeShortName, direction.destinationName)
-        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            key !in alertKeys &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+        val needsPermission =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                key !in alertKeys &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
         if (needsPermission) {
             pendingAlert = run
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -189,55 +195,59 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int =
         positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colors.background),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colors.background),
             contentAlignment = Alignment.Center,
         ) {
             when (val state = uiState) {
-                is UiState.Loading -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator(
-                        indicatorColor = MtaPastelBlue,
-                        trackColor = MtaPastelBlue.copy(alpha = 0.2f),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Locating nearby buses...",
-                        style = MaterialTheme.typography.caption2,
-                        color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
-                    )
-                }
-                is UiState.Error -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(16.dp),
-                ) {
-                    Text(text = state.message, textAlign = TextAlign.Center, style = MaterialTheme.typography.body2)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    if (state.needsApiKey) {
-                        Chip(
-                            onClick = { screen = Screen.ApiKey },
-                            label = { Text("Enter API key") },
-                            colors = ChipDefaults.primaryChipColors(
-                                backgroundColor = MtaPastelBlue,
-                                contentColor = Color.Black,
-                            ),
+                is UiState.Loading ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator(
+                            indicatorColor = MtaPastelBlue,
+                            trackColor = MtaPastelBlue.copy(alpha = 0.2f),
                         )
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CompactButton(
-                                onClick = { viewModel.refresh() },
-                                colors = ButtonDefaults.buttonColors(backgroundColor = MtaPastelBlue),
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.Black)
-                            }
-                            CompactButton(onClick = { screen = Screen.Settings }) {
-                                Icon(Icons.Default.Settings, contentDescription = "Settings")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Locating nearby buses...",
+                            style = MaterialTheme.typography.caption2,
+                            color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
+                        )
+                    }
+                is UiState.Error ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(16.dp),
+                    ) {
+                        Text(text = state.message, textAlign = TextAlign.Center, style = MaterialTheme.typography.body2)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        if (state.needsApiKey) {
+                            Chip(
+                                onClick = { screen = Screen.ApiKey },
+                                label = { Text("Enter API key") },
+                                colors =
+                                    ChipDefaults.primaryChipColors(
+                                        backgroundColor = MtaPastelBlue,
+                                        contentColor = Color.Black,
+                                    ),
+                            )
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CompactButton(
+                                    onClick = { viewModel.refresh() },
+                                    colors = ButtonDefaults.buttonColors(backgroundColor = MtaPastelBlue),
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.Black)
+                                }
+                                CompactButton(onClick = { screen = Screen.Settings }) {
+                                    Icon(Icons.Default.Settings, contentDescription = "Settings")
+                                }
                             }
                         }
                     }
-                }
                 is UiState.Success -> {
                     ScalingLazyColumn(
                         state = listState,
@@ -249,10 +259,11 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int =
                             ListHeader {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(MtaPastelGreen),
+                                        modifier =
+                                            Modifier
+                                                .size(8.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(MtaPastelGreen),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
@@ -266,11 +277,12 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int =
                         if (state.stale || state.fromCache) {
                             item {
                                 Text(
-                                    text = if (state.stale) {
-                                        "Couldn't update · showing last results"
-                                    } else {
-                                        "Updating…"
-                                    },
+                                    text =
+                                        if (state.stale) {
+                                            "Couldn't update · showing last results"
+                                        } else {
+                                            "Updating…"
+                                        },
                                     style = MaterialTheme.typography.caption2,
                                     color = MtaPastelGold,
                                     textAlign = TextAlign.Center,
@@ -298,9 +310,10 @@ fun BusApp(viewModel: BusViewModel, ambient: Boolean = false, ambientTick: Int =
                         }
                         item {
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 16.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -333,5 +346,4 @@ internal const val CLOCK_TICK_MS = 15_000L
 /** Ambient mode redraws about once a minute, so recompute no more often than that. */
 internal const val AMBIENT_TICK_MS = 60_000L
 
-internal fun clockFormatter(hour24: Boolean): DateTimeFormatter =
-    DateTimeFormatter.ofPattern(if (hour24) "HH:mm" else "h:mm a", java.util.Locale.US).withZone(ZoneId.systemDefault())
+internal fun clockFormatter(hour24: Boolean): DateTimeFormatter = DateTimeFormatter.ofPattern(if (hour24) "HH:mm" else "h:mm a", java.util.Locale.US).withZone(ZoneId.systemDefault())

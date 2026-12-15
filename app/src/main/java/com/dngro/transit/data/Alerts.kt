@@ -7,7 +7,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** A service alert (detour, delay...) and the bus lines it says it affects. */
-data class ServiceAlert(val text: String, val lines: Set<String>)
+data class ServiceAlert(
+    val text: String,
+    val lines: Set<String>,
+)
 
 private const val MAX_ALERT_CHARS = 160
 
@@ -29,21 +32,27 @@ internal fun parseAlerts(element: JsonElement?): List<ServiceAlert> {
 }
 
 private fun extractAlerts(element: JsonElement): List<ServiceAlert> =
-    element.findAll("PtSituationElement")
+    element
+        .findAll("PtSituationElement")
         .flatMap { if (it is JsonArray) it.toList() else listOf(it) }
         .mapNotNull { situation ->
             val obj = situation as? JsonObject ?: return@mapNotNull null
-            val text = (obj["Summary"]?.asText() ?: obj["Description"]?.asText())
-                ?.replace(WHITESPACE, " ")?.trim()
-                ?.take(MAX_ALERT_CHARS)
+            val text =
+                (obj["Summary"]?.asText() ?: obj["Description"]?.asText())
+                    ?.replace(WHITESPACE, " ")
+                    ?.trim()
+                    ?.take(MAX_ALERT_CHARS)
             if (text.isNullOrBlank()) return@mapNotNull null
             val lines = obj.findAll("LineRef").mapNotNull { it.asText() }.toSet()
             ServiceAlert(text, lines)
-        }
-        .distinctBy { it.text }
+        }.distinctBy { it.text }
 
 /** Alerts that mention [route], as display text. At most [max]. */
-internal fun alertsForRoute(alerts: List<ServiceAlert>, route: String, max: Int = 2): List<String> =
+internal fun alertsForRoute(
+    alerts: List<ServiceAlert>,
+    route: String,
+    max: Int = 2,
+): List<String> =
     alerts
         .filter { alert -> alert.lines.any { lineMatches(route, it) } }
         .map { it.text }
@@ -54,7 +63,10 @@ internal fun alertsForRoute(alerts: List<ServiceAlert>, route: String, max: Int 
  * True if an alert's line reference (e.g. "MTA NYCT_B41", "MTA NYCT_BX12") covers [route]
  * (e.g. "B41", "Bx12-SBS"). "B4" must not match "B41", but "BX12" does match "Bx12-SBS".
  */
-internal fun lineMatches(route: String, lineRef: String): Boolean {
+internal fun lineMatches(
+    route: String,
+    lineRef: String,
+): Boolean {
     val a = normalizeLine(route)
     val b = normalizeLine(lineRef.substringAfter('_'))
     if (a.isEmpty() || b.isEmpty()) return false
@@ -66,18 +78,21 @@ private fun normalizeLine(raw: String): String = raw.filter { it.isLetterOrDigit
 
 private val WHITESPACE = Regex("\\s+")
 
-private fun JsonElement.asText(): String? = when (this) {
-    is JsonNull -> null
-    is JsonPrimitive -> content
-    is JsonArray -> firstOrNull()?.asText()
-    else -> null
-}
+private fun JsonElement.asText(): String? =
+    when (this) {
+        is JsonNull -> null
+        is JsonPrimitive -> content
+        is JsonArray -> firstOrNull()?.asText()
+        else -> null
+    }
 
 /** Every value stored under [name], at any depth. */
-private fun JsonElement.findAll(name: String): List<JsonElement> = when (this) {
-    is JsonObject -> entries.flatMap { (key, value) ->
-        if (key == name) listOf(value) + value.findAll(name) else value.findAll(name)
+private fun JsonElement.findAll(name: String): List<JsonElement> =
+    when (this) {
+        is JsonObject ->
+            entries.flatMap { (key, value) ->
+                if (key == name) listOf(value) + value.findAll(name) else value.findAll(name)
+            }
+        is JsonArray -> flatMap { it.findAll(name) }
+        else -> emptyList()
     }
-    is JsonArray -> flatMap { it.findAll(name) }
-    else -> emptyList()
-}

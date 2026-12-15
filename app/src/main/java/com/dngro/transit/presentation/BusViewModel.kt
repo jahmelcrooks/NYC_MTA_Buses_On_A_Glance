@@ -10,32 +10,33 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dngro.transit.alerts.ArrivalAlerts
 import com.dngro.transit.data.AppPrefs
 import com.dngro.transit.data.BusApiException
 import com.dngro.transit.data.BusError
 import com.dngro.transit.data.BusRepositories
 import com.dngro.transit.data.BusRepository
 import com.dngro.transit.data.DisplayPrefs
-import com.dngro.transit.data.SavedPlace
-import com.dngro.transit.data.findPlace
-import com.dngro.transit.data.withPlaceSaved
-import com.dngro.transit.alerts.ArrivalAlerts
 import com.dngro.transit.data.Favorite
 import com.dngro.transit.data.MtaStop
+import com.dngro.transit.data.SavedPlace
 import com.dngro.transit.data.ScheduleCache
 import com.dngro.transit.data.ScheduledTrip
 import com.dngro.transit.data.cleanApiKey
+import com.dngro.transit.data.favoriteKey
+import com.dngro.transit.data.findPlace
 import com.dngro.transit.data.normalizeRadiusMiles
 import com.dngro.transit.data.radiusLabel
 import com.dngro.transit.data.radiusMeters
-import com.dngro.transit.data.favoriteKey
 import com.dngro.transit.data.withFavoriteToggled
+import com.dngro.transit.data.withPlaceSaved
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -44,9 +45,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import kotlin.coroutines.resume
@@ -60,7 +60,9 @@ import kotlin.coroutines.resumeWithException
  * screen and bus tracking (Live Updates). Pure logic lives in BusMapping.kt / Commute.kt so it can
  * be unit-tested without Android.
  */
-class BusViewModel(application: Application) : AndroidViewModel(application) {
+class BusViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(application)
 
     private val favorites = MutableStateFlow(AppPrefs.loadFavorites(application))
@@ -72,10 +74,12 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
     val display: StateFlow<DisplayPrefs> = _display.asStateFlow()
 
     private val _alertKeys = MutableStateFlow(ArrivalAlerts.activeKeys(application))
+
     /** Keys (see favoriteKey) of directions with a pending "buzz me" alert. */
     val alertKeys: StateFlow<Set<String>> = _alertKeys.asStateFlow()
 
     private val _stopView = MutableStateFlow<StopViewState?>(null)
+
     /** Non-null while the "all routes at this stop" screen is open. */
     val stopView: StateFlow<StopViewState?> = _stopView.asStateFlow()
     private var stopViewJob: Job? = null
@@ -92,7 +96,6 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The nearby-stops answer, reused while the user stays put so refreshes only fetch arrivals. */
     private var stopsCache: StopsSnapshot? = null
-
 
     // No refresh in init: the UI starts one once location permission is known to be granted.
 
@@ -128,15 +131,16 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = UiState.Loading
         }
 
-        refreshJob = viewModelScope.launch {
-            try {
-                withTimeout(REFRESH_TIMEOUT_MS) { refreshBody() }
-            } catch (e: TimeoutCancellationException) {
-                showFailure("Timed out. Check your connection and try again.")
-            } finally {
-                _isRefreshing.value = false
+        refreshJob =
+            viewModelScope.launch {
+                try {
+                    withTimeout(REFRESH_TIMEOUT_MS) { refreshBody() }
+                } catch (e: TimeoutCancellationException) {
+                    showFailure("Timed out. Check your connection and try again.")
+                } finally {
+                    _isRefreshing.value = false
+                }
             }
-        }
     }
 
     private suspend fun refreshBody() {
@@ -150,13 +154,15 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
                 val location = currentLocation() ?: throw LocationUnavailableException()
                 val miles = _radiusMiles.value
                 val allStops = nearbyStops(repository, location, miles)
-                val selection = selectWithinTiers(
-                    items = allStops.map { stop ->
-                        stop to distanceMeters(location.latitude, location.longitude, stop.lat, stop.lon)
-                    },
-                    tiers = listOf(radiusMeters(miles)),
-                    minCount = 1,
-                )
+                val selection =
+                    selectWithinTiers(
+                        items =
+                            allStops.map { stop ->
+                                stop to distanceMeters(location.latitude, location.longitude, stop.lat, stop.lon)
+                            },
+                        tiers = listOf(radiusMeters(miles)),
+                        minCount = 1,
+                    )
 
                 if (selection.items.isEmpty()) {
                     showError("No bus stops within ${radiusLabel(miles)}. Try a larger radius in Settings.")
@@ -164,17 +170,19 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val stopArrivals = fetchArrivals(repository, selection.items.take(MAX_STOPS_TO_QUERY))
-                val routeLongNames = selection.items
-                    .flatMap { it.first.routes }
-                    .filter { it.shortName.isNotBlank() }
-                    .associate { it.shortName to it.longName.orEmpty() }
+                val routeLongNames =
+                    selection.items
+                        .flatMap { it.first.routes }
+                        .filter { it.shortName.isNotBlank() }
+                        .associate { it.shortName to it.longName.orEmpty() }
 
-                val routes = buildRoutes(
-                    stopArrivals = stopArrivals,
-                    routeLongNames = routeLongNames,
-                    favoriteKeys = favoriteKeys(),
-                    maxRoutes = MAX_ROUTES_TO_DISPLAY,
-                )
+                val routes =
+                    buildRoutes(
+                        stopArrivals = stopArrivals,
+                        routeLongNames = routeLongNames,
+                        favoriteKeys = favoriteKeys(),
+                        maxRoutes = MAX_ROUTES_TO_DISPLAY,
+                    )
                 if (routes.isEmpty()) {
                     showError("No upcoming buses found nearby")
                     return
@@ -233,9 +241,14 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
         if (hasLocationPermission()) refresh()
     }
 
-    private suspend fun nearbyStops(repository: BusRepository, location: Location, miles: Double): List<MtaStop> {
+    private suspend fun nearbyStops(
+        repository: BusRepository,
+        location: Location,
+        miles: Double,
+    ): List<MtaStop> {
         val cached = stopsCache
-        if (cached != null && cached.miles == miles &&
+        if (cached != null &&
+            cached.miles == miles &&
             SystemClock.elapsedRealtime() - cached.loadedAtMillis < STOPS_CACHE_MS &&
             distanceMeters(location.latitude, location.longitude, cached.latitude, cached.longitude) <
             STOPS_CACHE_MOVE_METERS
@@ -248,11 +261,12 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
             stopsCache = StopsSnapshot(location.latitude, location.longitude, SystemClock.elapsedRealtime(), saved.stops, miles)
             return saved.stops
         }
-        val stops = repository.getNearbyStops(
-            lat = location.latitude,
-            lon = location.longitude,
-            radiusMeters = radiusMeters(miles).toInt(),
-        )
+        val stops =
+            repository.getNearbyStops(
+                lat = location.latitude,
+                lon = location.longitude,
+                radiusMeters = radiusMeters(miles).toInt(),
+            )
         if (stops.isNotEmpty()) {
             stopsCache = StopsSnapshot(location.latitude, location.longitude, SystemClock.elapsedRealtime(), stops, miles)
             try {
@@ -269,21 +283,23 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
         repository: BusRepository,
         stops: List<Pair<MtaStop, Float>>,
     ): List<StopArrivals> {
-        val results = coroutineScope {
-            stops.map { (stop, meters) ->
-                async {
-                    try {
-                        val schedule = async { scheduleFor(repository, stop.id) }
-                        val monitoring = repository.getStopMonitoring(stop.id)
-                        Result.success(
-                            StopArrivals(stop, meters, monitoring.journeys, monitoring.alerts, schedule.await()),
-                        )
-                    } catch (e: BusApiException) {
-                        Result.failure<StopArrivals>(e)
-                    }
-                }
-            }.awaitAll()
-        }
+        val results =
+            coroutineScope {
+                stops
+                    .map { (stop, meters) ->
+                        async {
+                            try {
+                                val schedule = async { scheduleFor(repository, stop.id) }
+                                val monitoring = repository.getStopMonitoring(stop.id)
+                                Result.success(
+                                    StopArrivals(stop, meters, monitoring.journeys, monitoring.alerts, schedule.await()),
+                                )
+                            } catch (e: BusApiException) {
+                                Result.failure<StopArrivals>(e)
+                            }
+                        }
+                    }.awaitAll()
+            }
         val succeeded = results.mapNotNull { it.getOrNull() }
         if (succeeded.isEmpty()) {
             // Every stop failed, so surface the real reason instead of "no buses".
@@ -293,8 +309,10 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
         return succeeded
     }
 
-    private suspend fun scheduleFor(repository: BusRepository, stopId: String): List<ScheduledTrip> =
-        ScheduleCache.get(repository, stopId)
+    private suspend fun scheduleFor(
+        repository: BusRepository,
+        stopId: String,
+    ): List<ScheduledTrip> = ScheduleCache.get(repository, stopId)
 
     private fun showRoutes(routes: List<BusRouteUiModel>) {
         lastLoadedAtMillis = SystemClock.elapsedRealtime()
@@ -332,7 +350,10 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
      * A failed refresh. Keeps the last good results on screen (marked stale) if there are any,
      * except for API key problems: those never fix themselves, so the screen must say so.
      */
-    private fun showFailure(message: String, needsApiKey: Boolean = false) {
+    private fun showFailure(
+        message: String,
+        needsApiKey: Boolean = false,
+    ) {
         _uiState.update { current ->
             if (current is UiState.Success && !needsApiKey) {
                 current.copy(stale = true, fromCache = false)
@@ -352,23 +373,28 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
      */
     @SuppressLint("MissingPermission")
     private suspend fun currentLocation(): Location? {
-        val cached = try {
-            // Play services doesn't always answer; never let that stall the whole refresh.
-            withTimeoutOrNull(LAST_LOCATION_TIMEOUT_MS) { fusedLocationClient.lastLocation.awaitTask() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        }
+        val cached =
+            try {
+                // Play services doesn't always answer; never let that stall the whole refresh.
+                withTimeoutOrNull(LAST_LOCATION_TIMEOUT_MS) { fusedLocationClient.lastLocation.awaitTask() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
         if (cached != null && ageNanos(cached) < FRESH_FIX_NANOS) return cached
 
-        val fix = requestFix(Priority.PRIORITY_BALANCED_POWER_ACCURACY, BALANCED_TIMEOUT_MS)
-            ?: requestFix(Priority.PRIORITY_HIGH_ACCURACY, HIGH_ACCURACY_TIMEOUT_MS)
+        val fix =
+            requestFix(Priority.PRIORITY_BALANCED_POWER_ACCURACY, BALANCED_TIMEOUT_MS)
+                ?: requestFix(Priority.PRIORITY_HIGH_ACCURACY, HIGH_ACCURACY_TIMEOUT_MS)
         return fix ?: cached?.takeIf { ageNanos(it) < MAX_FALLBACK_FIX_NANOS }
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun requestFix(priority: Int, timeoutMs: Long): Location? {
+    private suspend fun requestFix(
+        priority: Int,
+        timeoutMs: Long,
+    ): Location? {
         val cancellation = CancellationTokenSource()
         return try {
             withTimeoutOrNull(timeoutMs) {
@@ -390,10 +416,14 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
             ContextCompat.checkSelfPermission(getApplication(), it) == PackageManager.PERMISSION_GRANTED
         }
 
-    private fun ageNanos(location: Location): Long =
-        SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
+    private fun ageNanos(location: Location): Long = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
 
-    private fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
+    private fun distanceMeters(
+        lat1: Double,
+        lon1: Double,
+        lat2: Double,
+        lon2: Double,
+    ): Float {
         val results = FloatArray(1)
         Location.distanceBetween(lat1, lon1, lat2, lon2, results)
         return results[0]
@@ -420,34 +450,38 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
         if (direction.stopId.isBlank()) return
         stopViewJob?.cancel()
         _stopView.value = StopViewState.Loading(direction.stopName)
-        stopViewJob = viewModelScope.launch {
-            try {
-                val repository = BusRepositories.forContext(getApplication())
-                val monitoring = repository.getStopMonitoring(direction.stopId)
-                val schedule = scheduleFor(repository, direction.stopId)
-                val stop = MtaStop(id = direction.stopId, name = direction.stopName)
-                val routes = buildRoutes(
-                    stopArrivals = listOf(
-                        StopArrivals(stop, direction.stopDistanceMeters, monitoring.journeys, monitoring.alerts, schedule),
-                    ),
-                    routeLongNames = emptyMap(),
-                    favoriteKeys = favoriteKeys(),
-                    maxRoutes = MAX_ROUTES_TO_DISPLAY,
-                )
-                _stopView.value = if (routes.isEmpty()) {
-                    StopViewState.Error(direction.stopName, "No upcoming buses at this stop")
-                } else {
-                    StopViewState.Success(direction.stopId, direction.stopName, routesAtStopSorted(routes, Instant.now()))
+        stopViewJob =
+            viewModelScope.launch {
+                try {
+                    val repository = BusRepositories.forContext(getApplication())
+                    val monitoring = repository.getStopMonitoring(direction.stopId)
+                    val schedule = scheduleFor(repository, direction.stopId)
+                    val stop = MtaStop(id = direction.stopId, name = direction.stopName)
+                    val routes =
+                        buildRoutes(
+                            stopArrivals =
+                                listOf(
+                                    StopArrivals(stop, direction.stopDistanceMeters, monitoring.journeys, monitoring.alerts, schedule),
+                                ),
+                            routeLongNames = emptyMap(),
+                            favoriteKeys = favoriteKeys(),
+                            maxRoutes = MAX_ROUTES_TO_DISPLAY,
+                        )
+                    _stopView.value =
+                        if (routes.isEmpty()) {
+                            StopViewState.Error(direction.stopName, "No upcoming buses at this stop")
+                        } else {
+                            StopViewState.Success(direction.stopId, direction.stopName, routesAtStopSorted(routes, Instant.now()))
+                        }
+                } catch (e: BusApiException) {
+                    _stopView.value = StopViewState.Error(direction.stopName, e.error.userMessage())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Stop view failed", e)
+                    _stopView.value = StopViewState.Error(direction.stopName, "Something went wrong. Try again.")
                 }
-            } catch (e: BusApiException) {
-                _stopView.value = StopViewState.Error(direction.stopName, e.error.userMessage())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Stop view failed", e)
-                _stopView.value = StopViewState.Error(direction.stopName, "Something went wrong. Try again.")
             }
-        }
     }
 
     fun closeStop() {
@@ -459,7 +493,10 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
      * Starts or stops following [direction]'s next bus as a Live Update (a countdown on the watch
      * face, plus a buzz about 2 min before it arrives). Returns false if there is no bus to follow.
      */
-    fun toggleAlert(route: BusRouteUiModel, direction: BusDirectionUiModel): Boolean {
+    fun toggleAlert(
+        route: BusRouteUiModel,
+        direction: BusDirectionUiModel,
+    ): Boolean {
         val key = favoriteKey(direction.stopId, route.routeShortName, direction.destinationName)
         val context = getApplication<Application>()
         if (key in _alertKeys.value) {
@@ -467,7 +504,9 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
             _alertKeys.value = ArrivalAlerts.activeKeys(context)
             return true
         }
-        val next = com.dngro.transit.alerts.firstTrackable(direction.arrivals, Instant.now()) ?: return false
+        val next =
+            com.dngro.transit.alerts
+                .firstTrackable(direction.arrivals, Instant.now()) ?: return false
         ArrivalAlerts.start(
             context = context,
             key = key,
@@ -489,11 +528,12 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleRouteExpansion(routeId: String) {
         _uiState.update { state ->
             if (state is UiState.Success) {
-                val newExpanded = if (state.expandedRouteIds.contains(routeId)) {
-                    state.expandedRouteIds - routeId
-                } else {
-                    state.expandedRouteIds + routeId
-                }
+                val newExpanded =
+                    if (state.expandedRouteIds.contains(routeId)) {
+                        state.expandedRouteIds - routeId
+                    } else {
+                        state.expandedRouteIds + routeId
+                    }
                 state.copy(expandedRouteIds = newExpanded)
             } else {
                 state
@@ -502,32 +542,41 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Stars or unstars "this route, this direction, from this stop". */
-    fun toggleFavorite(route: BusRouteUiModel, direction: BusDirectionUiModel) {
+    fun toggleFavorite(
+        route: BusRouteUiModel,
+        direction: BusDirectionUiModel,
+    ) {
         if (direction.stopId.isBlank()) return
-        val favorite = Favorite(
-            stopId = direction.stopId,
-            stopName = direction.stopName,
-            route = route.routeShortName,
-            destination = direction.destinationName,
-        )
+        val favorite =
+            Favorite(
+                stopId = direction.stopId,
+                stopName = direction.stopName,
+                route = route.routeShortName,
+                destination = direction.destinationName,
+            )
         val updated = withFavoriteToggled(favorites.value, favorite)
         favorites.value = updated
         AppPrefs.saveFavorites(getApplication(), updated)
 
         try {
-            androidx.wear.tiles.TileService.getUpdater(getApplication())
+            androidx.wear.tiles.TileService
+                .getUpdater(getApplication())
                 .requestUpdate(com.dngro.transit.tile.MainTileService::class.java)
         } catch (e: Exception) {
             Log.d(TAG, "Tile update info: ${e.message}")
         }
 
         try {
-            com.dngro.transit.complication.MainComplicationService.requestUpdate(getApplication())
+            com.dngro.transit.complication.MainComplicationService
+                .requestUpdate(getApplication())
         } catch (e: Exception) {
             Log.d(TAG, "Complication update info: ${e.message}")
         }
 
-        viewModelScope.launch { com.dngro.transit.widget.BusWidget.refreshAll(getApplication()) }
+        viewModelScope.launch {
+            com.dngro.transit.widget.BusWidget
+                .refreshAll(getApplication())
+        }
 
         val keys = favoriteKeys()
         _stopView.update { view ->
@@ -581,17 +630,19 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
 
 private class LocationUnavailableException : Exception()
 
-private fun BusError.userMessage(): String = when (this) {
-    BusError.NO_API_KEY -> "Add your MTA API key to get started."
-    BusError.BAD_API_KEY -> "MTA rejected the API key. Enter a new one."
-    BusError.NETWORK -> "No connection. Check Wi-Fi or LTE."
-    BusError.SERVER -> "MTA data unavailable. Try again."
-}
+private fun BusError.userMessage(): String =
+    when (this) {
+        BusError.NO_API_KEY -> "Add your MTA API key to get started."
+        BusError.BAD_API_KEY -> "MTA rejected the API key. Enter a new one."
+        BusError.NETWORK -> "No connection. Check Wi-Fi or LTE."
+        BusError.SERVER -> "MTA data unavailable. Try again."
+    }
 
-private suspend fun <T> Task<T>.awaitTask(): T? = suspendCancellableCoroutine { continuation ->
-    addOnSuccessListener { result -> continuation.resume(result) }
-    addOnFailureListener { error -> continuation.resumeWithException(error) }
-    // A cancelled task means "no fix", not "cancel the caller": returning null lets the
-    // refresh finish with an error instead of silently dying with a spinner still showing.
-    addOnCanceledListener { continuation.resume(null) }
-}
+private suspend fun <T> Task<T>.awaitTask(): T? =
+    suspendCancellableCoroutine { continuation ->
+        addOnSuccessListener { result -> continuation.resume(result) }
+        addOnFailureListener { error -> continuation.resumeWithException(error) }
+        // A cancelled task means "no fix", not "cancel the caller": returning null lets the
+        // refresh finish with an error instead of silently dying with a spinner still showing.
+        addOnCanceledListener { continuation.resume(null) }
+    }

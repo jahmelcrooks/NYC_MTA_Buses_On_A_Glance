@@ -16,5 +16,4 @@ internal fun normalizeRadiusMiles(raw: Double?): Double {
 internal fun radiusMeters(miles: Double): Float = (miles * METERS_PER_MILE).toFloat()
 
 /** "0.25 mi", "0.5 mi", "0.75 mi", "1 mi". */
-fun radiusLabel(miles: Double): String =
-    if (miles == miles.toLong().toDouble()) "${miles.toLong()} mi" else "$miles mi"
+fun radiusLabel(miles: Double): String = if (miles == miles.toLong().toDouble()) "${miles.toLong()} mi" else "$miles mi"

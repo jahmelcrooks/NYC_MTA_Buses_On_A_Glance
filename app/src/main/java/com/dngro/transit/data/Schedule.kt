@@ -45,16 +45,20 @@ internal fun parseSchedule(element: JsonElement?): List<ScheduledTrip> =
 
 private fun extractSchedule(element: JsonElement?): List<ScheduledTrip> {
     val data = element.obj()?.get("data").obj() ?: return emptyList()
-    val shortNames = data["references"].obj()?.get("routes").array()
-        .mapNotNull { it.obj() }
-        .mapNotNull { route ->
-            val id = route["id"].text() ?: return@mapNotNull null
-            val name = route["shortName"].text()?.takeIf { it.isNotBlank() }
-                ?: route["nullSafeShortName"].text()?.takeIf { it.isNotBlank() }
-                ?: return@mapNotNull null
-            id to name
-        }
-        .toMap()
+    val shortNames =
+        data["references"]
+            .obj()
+            ?.get("routes")
+            .array()
+            .mapNotNull { it.obj() }
+            .mapNotNull { route ->
+                val id = route["id"].text() ?: return@mapNotNull null
+                val name =
+                    route["shortName"].text()?.takeIf { it.isNotBlank() }
+                        ?: route["nullSafeShortName"].text()?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
+                id to name
+            }.toMap()
 
     val trips = mutableListOf<ScheduledTrip>()
     for (routeSchedule in data["entry"].obj()?.get("stopRouteSchedules").array()) {
@@ -70,12 +74,13 @@ private fun extractSchedule(element: JsonElement?): List<ScheduledTrip> {
                 val millis = st["arrivalTime"].long() ?: st["departureTime"].long() ?: continue
                 if (millis <= 0L) continue
                 val sign = st["stopHeadsign"].text()?.takeIf { it.isNotBlank() } ?: headsign
-                trips += ScheduledTrip(
-                    route = route,
-                    headsign = sign.ifBlank { "Unknown" },
-                    tripId = st["tripId"].text().orEmpty(),
-                    time = Instant.ofEpochMilli(millis),
-                )
+                trips +=
+                    ScheduledTrip(
+                        route = route,
+                        headsign = sign.ifBlank { "Unknown" },
+                        tripId = st["tripId"].text().orEmpty(),
+                        time = Instant.ofEpochMilli(millis),
+                    )
             }
         }
     }
@@ -86,11 +91,12 @@ private fun JsonElement?.obj(): JsonObject? = this as? JsonObject
 
 private fun JsonElement?.array(): List<JsonElement> = (this as? JsonArray).orEmpty()
 
-private fun JsonElement?.text(): String? = when (this) {
-    is JsonNull, null -> null
-    is JsonPrimitive -> content
-    is JsonArray -> firstOrNull().text()
-    else -> null
-}
+private fun JsonElement?.text(): String? =
+    when (this) {
+        is JsonNull, null -> null
+        is JsonPrimitive -> content
+        is JsonArray -> firstOrNull().text()
+        else -> null
+    }
 
 private fun JsonElement?.long(): Long? = text()?.trim()?.toDoubleOrNull()?.toLong()

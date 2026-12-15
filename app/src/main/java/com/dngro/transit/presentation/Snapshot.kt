@@ -10,8 +10,7 @@ internal data class Snapshot(
     val routes: List<BusRouteUiModel>,
 )
 
-internal fun encodeSnapshot(snapshot: Snapshot): String =
-    AppPrefs.json.encodeToString(Snapshot.serializer(), snapshot)
+internal fun encodeSnapshot(snapshot: Snapshot): String = AppPrefs.json.encodeToString(Snapshot.serializer(), snapshot)
 
 /** Never throws: anything unreadable (or from an older app version) is simply "no snapshot". */
 internal fun decodeSnapshot(raw: String?): Snapshot? {

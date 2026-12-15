@@ -11,29 +11,34 @@ import org.junit.Test
  * live API. Replacing them with real captured responses is a worthwhile follow-up.
  */
 class MtaModelsTest {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        coerceInputValues = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
 
     @Test
     fun siri_toleratesArraysNullsAndMissingFields() {
-        val sample = """
-        {"Siri":{"ServiceDelivery":{"StopMonitoringDelivery":[{"MonitoredStopVisit":[
-          {"MonitoredVehicleJourney":{"PublishedLineName":["Q58"],"DestinationName":"RIDGEWOOD",
-            "VehicleRef":"MTA NYCT_1234"}},
-          {"MonitoredVehicleJourney":{"PublishedLineName":"B41","DestinationName":null,
-            "MonitoredCall":{"ExpectedArrivalTime":"2026-11-11T14:25:00.000-05:00",
-              "Extensions":{"Distances":{"PresentableDistance":"approaching"}}}}},
-          {}
-        ]}]}}}
-        """.trimIndent()
+        val sample =
+            """
+            {"Siri":{"ServiceDelivery":{"StopMonitoringDelivery":[{"MonitoredStopVisit":[
+              {"MonitoredVehicleJourney":{"PublishedLineName":["Q58"],"DestinationName":"RIDGEWOOD",
+                "VehicleRef":"MTA NYCT_1234"}},
+              {"MonitoredVehicleJourney":{"PublishedLineName":"B41","DestinationName":null,
+                "MonitoredCall":{"ExpectedArrivalTime":"2026-11-11T14:25:00.000-05:00",
+                  "Extensions":{"Distances":{"PresentableDistance":"approaching"}}}}},
+              {}
+            ]}]}}}
+            """.trimIndent()
 
-        val journeys = json.decodeFromString<SiriResponse>(sample)
-            .siri!!.serviceDelivery!!.stopMonitoringDelivery
-            .flatMap { it.monitoredStopVisit }
-            .mapNotNull { it.monitoredVehicleJourney }
+        val journeys =
+            json
+                .decodeFromString<SiriResponse>(sample)
+                .siri!!
+                .serviceDelivery!!
+                .stopMonitoringDelivery
+                .flatMap { it.monitoredStopVisit }
+                .mapNotNull { it.monitoredVehicleJourney }
 
         assertEquals(2, journeys.size)
 
@@ -44,7 +49,13 @@ class MtaModelsTest {
 
         assertEquals("B41", journeys[1].lineName)
         assertEquals("", journeys[1].destinationName)
-        assertEquals("approaching", journeys[1].monitoredCall.extensions?.distances?.presentableDistance)
+        assertEquals(
+            "approaching",
+            journeys[1]
+                .monitoredCall.extensions
+                ?.distances
+                ?.presentableDistance,
+        )
     }
 
     @Test
@@ -55,11 +66,12 @@ class MtaModelsTest {
 
     @Test
     fun stops_supportsOneBusAwayListKey() {
-        val sample = """
-        {"code":200,"data":{"list":[
-          {"id":"MTA_308209","name":"5 AV/W 34 ST","lat":40.7485,"lon":-73.9857,"direction":"N"}
-        ]}}
-        """.trimIndent()
+        val sample =
+            """
+            {"code":200,"data":{"list":[
+              {"id":"MTA_308209","name":"5 AV/W 34 ST","lat":40.7485,"lon":-73.9857,"direction":"N"}
+            ]}}
+            """.trimIndent()
 
         val stops = json.decodeFromString<StopResponse>(sample).data!!.allStops
 
@@ -70,12 +82,13 @@ class MtaModelsTest {
 
     @Test
     fun stops_supportsStopsKeyWithInlineRoutes() {
-        val sample = """
-        {"code":200,"data":{"stops":[
-          {"id":"MTA_300001","name":"X","lat":40.7,"lon":-73.9,
-           "routes":[{"shortName":"B63","longName":"Bay Ridge - Fulton Ferry"}]}
-        ]}}
-        """.trimIndent()
+        val sample =
+            """
+            {"code":200,"data":{"stops":[
+              {"id":"MTA_300001","name":"X","lat":40.7,"lon":-73.9,
+               "routes":[{"shortName":"B63","longName":"Bay Ridge - Fulton Ferry"}]}
+            ]}}
+            """.trimIndent()
 
         val stops = json.decodeFromString<StopResponse>(sample).data!!.allStops
 

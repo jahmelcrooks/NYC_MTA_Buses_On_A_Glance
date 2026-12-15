@@ -10,7 +10,6 @@ import org.junit.Test
 import java.time.Instant
 
 class NearbyAndSnapshotTest {
-
     private val now = Instant.parse("2026-11-11T19:21:00Z")
     private val tiers = listOf(402f, 805f, 1609f)
 
@@ -60,15 +59,24 @@ class NearbyAndSnapshotTest {
         assertEquals(0.019077, lonSpanDegrees(805.0, 40.7), 0.0001)
     }
 
-    private fun arrival(id: String, expected: Instant?) = BusArrivalDetail(id, "ETA", expected)
+    private fun arrival(
+        id: String,
+        expected: Instant?,
+    ) = BusArrivalDetail(id, "ETA", expected)
 
-    private fun route(name: String, vararg directions: BusDirectionUiModel) = BusRouteUiModel(
+    private fun route(
+        name: String,
+        vararg directions: BusDirectionUiModel,
+    ) = BusRouteUiModel(
         routeShortName = name,
         routeLongName = "",
         directions = directions.toList(),
     )
 
-    private fun direction(dest: String, vararg arrivals: BusArrivalDetail) = BusDirectionUiModel(
+    private fun direction(
+        dest: String,
+        vararg arrivals: BusArrivalDetail,
+    ) = BusDirectionUiModel(
         id = "x_$dest",
         destinationName = dest,
         stopId = "MTA_1",
@@ -78,20 +86,29 @@ class NearbyAndSnapshotTest {
 
     @Test
     fun pruneExpired_dropsDepartedBuses_thenEmptyDirectionsAndRoutes() {
-        val routes = listOf(
-            route(
-                "B41",
-                direction("DOWNTOWN", arrival("a", now.minusSeconds(300)), arrival("b", now.plusSeconds(240))),
-                direction("UPTOWN", arrival("c", now.minusSeconds(120))),
-            ),
-            route("B44", direction("SHEEPSHEAD", arrival("d", now.minusSeconds(600)))),
-        )
+        val routes =
+            listOf(
+                route(
+                    "B41",
+                    direction("DOWNTOWN", arrival("a", now.minusSeconds(300)), arrival("b", now.plusSeconds(240))),
+                    direction("UPTOWN", arrival("c", now.minusSeconds(120))),
+                ),
+                route("B44", direction("SHEEPSHEAD", arrival("d", now.minusSeconds(600)))),
+            )
 
         val pruned = pruneExpired(routes, now)
 
         assertEquals(listOf("B41"), pruned.map { it.routeShortName })
         assertEquals(listOf("DOWNTOWN"), pruned.single().directions.map { it.destinationName })
-        assertEquals(listOf("b"), pruned.single().directions.single().arrivals.map { it.id })
+        assertEquals(
+            listOf("b"),
+            pruned
+                .single()
+                .directions
+                .single()
+                .arrivals
+                .map { it.id },
+        )
     }
 
     @Test
@@ -110,30 +127,33 @@ class NearbyAndSnapshotTest {
 
     @Test
     fun snapshot_roundTripsIncludingTimesAndAlerts() {
-        val original = Snapshot(
-            savedAtEpochMillis = 1_700_000_000_000L,
-            routes = listOf(
-                BusRouteUiModel(
-                    routeShortName = "B41",
-                    routeLongName = "Flatbush",
-                    nearestStopDistanceMeters = 120f,
-                    isPinned = true,
-                    alerts = listOf("Detour at Church Av"),
-                    directions = listOf(
-                        BusDirectionUiModel(
-                            id = "B41_DOWNTOWN",
-                            destinationName = "DOWNTOWN",
-                            stopId = "MTA_1",
-                            stopName = "Flatbush Av",
-                            stopDistanceMeters = 120f,
-                            stopDistanceText = "394 ft away",
+        val original =
+            Snapshot(
+                savedAtEpochMillis = 1_700_000_000_000L,
+                routes =
+                    listOf(
+                        BusRouteUiModel(
+                            routeShortName = "B41",
+                            routeLongName = "Flatbush",
+                            nearestStopDistanceMeters = 120f,
                             isPinned = true,
-                            arrivals = listOf(arrival("a", now), arrival("b", null)),
+                            alerts = listOf("Detour at Church Av"),
+                            directions =
+                                listOf(
+                                    BusDirectionUiModel(
+                                        id = "B41_DOWNTOWN",
+                                        destinationName = "DOWNTOWN",
+                                        stopId = "MTA_1",
+                                        stopName = "Flatbush Av",
+                                        stopDistanceMeters = 120f,
+                                        stopDistanceText = "394 ft away",
+                                        isPinned = true,
+                                        arrivals = listOf(arrival("a", now), arrival("b", null)),
+                                    ),
+                                ),
                         ),
                     ),
-                ),
-            ),
-        )
+            )
 
         val decoded = decodeSnapshot(encodeSnapshot(original))
 

@@ -30,12 +30,16 @@ import java.time.Instant
  * that animates. It lists the next bus for the first few directions.
  */
 @Composable
-internal fun AmbientScreen(state: UiState, now: Instant) {
+internal fun AmbientScreen(
+    state: UiState,
+    now: Instant,
+) {
     Scaffold(timeText = { TimeText() }) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -72,11 +76,12 @@ internal fun AmbientScreen(state: UiState, now: Instant) {
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = when {
-                                        minutes == null -> "–"
-                                        minutes <= 0L -> "Now"
-                                        else -> "$minutes min"
-                                    },
+                                    text =
+                                        when {
+                                            minutes == null -> "–"
+                                            minutes <= 0L -> "Now"
+                                            else -> "$minutes min"
+                                        },
                                     color = Color.White,
                                     fontSize = 14.sp,
                                     maxLines = 1,

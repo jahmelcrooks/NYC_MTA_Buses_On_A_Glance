@@ -24,20 +24,30 @@ sealed class UiState {
     ) : UiState()
 
     /** [needsApiKey]: the fix is to enter a (new) MTA API key, so the screen offers that. */
-    data class Error(val message: String, val needsApiKey: Boolean = false) : UiState()
+    data class Error(
+        val message: String,
+        val needsApiKey: Boolean = false,
+    ) : UiState()
 }
 
 /** The "all routes at this stop" screen, loaded live for the one stop. */
 sealed class StopViewState {
     abstract val stopName: String
 
-    data class Loading(override val stopName: String) : StopViewState()
+    data class Loading(
+        override val stopName: String,
+    ) : StopViewState()
+
     data class Success(
         val stopId: String,
         override val stopName: String,
         val routes: List<BusRouteUiModel>,
     ) : StopViewState()
-    data class Error(override val stopName: String, val message: String) : StopViewState()
+
+    data class Error(
+        override val stopName: String,
+        val message: String,
+    ) : StopViewState()
 }
 
 // The models below are @Serializable so the last results can be saved for an instant next launch.
@@ -87,7 +97,10 @@ object InstantEpochMillisSerializer : KSerializer<Instant> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("InstantEpochMillis", PrimitiveKind.LONG)
 
-    override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeLong(value.toEpochMilli())
+    override fun serialize(
+        encoder: Encoder,
+        value: Instant,
+    ) = encoder.encodeLong(value.toEpochMilli())
 
     override fun deserialize(decoder: Decoder): Instant = Instant.ofEpochMilli(decoder.decodeLong())
 }

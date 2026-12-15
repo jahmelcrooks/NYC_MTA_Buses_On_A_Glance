@@ -39,11 +39,16 @@ internal fun findPlace(
         ?.first
 
 /** Adds [place], replacing any entry for the same spot and radius, keeping the newest few. */
-internal fun withPlaceSaved(places: List<SavedPlace>, place: SavedPlace, max: Int = MAX_SAVED_PLACES): List<SavedPlace> =
-    (places.filterNot {
-        it.miles == place.miles && haversineMeters(it.lat, it.lon, place.lat, place.lon) <= PLACE_MATCH_METERS
-    } + place)
-        .sortedByDescending { it.savedAtEpochMillis }
+internal fun withPlaceSaved(
+    places: List<SavedPlace>,
+    place: SavedPlace,
+    max: Int = MAX_SAVED_PLACES,
+): List<SavedPlace> =
+    (
+        places.filterNot {
+            it.miles == place.miles && haversineMeters(it.lat, it.lon, place.lat, place.lon) <= PLACE_MATCH_METERS
+        } + place
+    ).sortedByDescending { it.savedAtEpochMillis }
         .take(max)
 
 internal fun encodePlaces(places: List<SavedPlace>): String = AppPrefs.json.encodeToString(ListSerializer(SavedPlace.serializer()), places)

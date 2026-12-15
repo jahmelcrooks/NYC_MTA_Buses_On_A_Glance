@@ -21,8 +21,11 @@ private const val AT_STOP_METERS = 60f
 private fun distanceKnown(meters: Float) = meters < Float.MAX_VALUE / 2
 
 internal fun walkSeconds(straightLineMeters: Float): Long =
-    if (!distanceKnown(straightLineMeters) || straightLineMeters <= AT_STOP_METERS) 0L
-    else ceil(straightLineMeters * WALK_DETOUR_FACTOR / WALK_METERS_PER_SECOND).toLong()
+    if (!distanceKnown(straightLineMeters) || straightLineMeters <= AT_STOP_METERS) {
+        0L
+    } else {
+        ceil(straightLineMeters * WALK_DETOUR_FACTOR / WALK_METERS_PER_SECOND).toLong()
+    }
 
 /** "At the stop", "1 min walk", "6 min walk". Empty when the distance is unknown. */
 internal fun walkLabel(straightLineMeters: Float): String {
@@ -37,7 +40,11 @@ enum class Reach { OK, TIGHT, TOO_SOON }
 private const val TIGHT_MARGIN_SECONDS = 120L
 
 /** Can you walk to the stop before this bus gets there? No prediction counts as OK. */
-internal fun reachability(expected: Instant?, now: Instant, walkSeconds: Long): Reach {
+internal fun reachability(
+    expected: Instant?,
+    now: Instant,
+    walkSeconds: Long,
+): Reach {
     if (expected == null || walkSeconds <= 0L) return Reach.OK
     val secondsUntil = Duration.between(now, expected).seconds
     return when {
@@ -70,8 +77,16 @@ internal data class NextBus(
  * the most useful thing to know when you're near the stop), together with the next one you can
  * make.
  */
-internal fun nextBus(routes: List<BusRouteUiModel>, now: Instant): NextBus? {
-    data class Candidate(val route: String, val direction: BusDirectionUiModel, val arrival: BusArrivalDetail, val expected: Instant)
+internal fun nextBus(
+    routes: List<BusRouteUiModel>,
+    now: Instant,
+): NextBus? {
+    data class Candidate(
+        val route: String,
+        val direction: BusDirectionUiModel,
+        val arrival: BusArrivalDetail,
+        val expected: Instant,
+    )
 
     fun candidates(onlyPinned: Boolean): List<Candidate> =
         routes.flatMap { route ->
@@ -89,11 +104,12 @@ internal fun nextBus(routes: List<BusRouteUiModel>, now: Instant): NextBus? {
 
     fun catchOf(c: Candidate) = reachability(c.expected, now, walkSeconds(c.direction.stopDistanceMeters))
     val best = pool.minByOrNull { it.expected } ?: return null
-    val then = if (catchOf(best) == Reach.TOO_SOON) {
-        pool.filter { catchOf(it) != Reach.TOO_SOON }.minByOrNull { it.expected }
-    } else {
-        null
-    }
+    val then =
+        if (catchOf(best) == Reach.TOO_SOON) {
+            pool.filter { catchOf(it) != Reach.TOO_SOON }.minByOrNull { it.expected }
+        } else {
+            null
+        }
 
     val distanceText = best.arrival.distanceText
     return NextBus(
@@ -123,14 +139,18 @@ internal fun alertTriggerTime(
     now: Instant,
     leadSeconds: Long = ALERT_LEAD_SECONDS,
 ): Instant? =
-    direction.upcoming(now)
+    direction
+        .upcoming(now)
         .mapNotNull { it.expected }
         .map { it.minusSeconds(leadSeconds) }
         .filter { it.isAfter(now.plusSeconds(ALERT_MIN_DELAY_SECONDS)) }
         .minOrNull()
 
 /** What a bus stop screen needs: every route at one stop, soonest first. */
-internal fun routesAtStopSorted(routes: List<BusRouteUiModel>, now: Instant): List<BusRouteUiModel> =
+internal fun routesAtStopSorted(
+    routes: List<BusRouteUiModel>,
+    now: Instant,
+): List<BusRouteUiModel> =
     routes.sortedBy { route ->
         route.directions.mapNotNull { d -> d.upcoming(now).firstNotNullOfOrNull { it.expected } }.minOrNull()
             ?: Instant.MAX

@@ -11,20 +11,20 @@ import org.junit.Test
  * Replacing it with a real captured response is the useful next step for this feature.
  */
 class AlertsTest {
-
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun alerts(raw: String) = parseAlerts(json.parseToJsonElement(raw))
 
     @Test
     fun parseAlerts_readsSummaryAndAffectedLines() {
-        val raw = """
-        [{"Situations":{"PtSituationElement":[
-          {"Summary":"B41 buses detoured\nat Church Av","Description":"long text",
-           "Affects":{"VehicleJourneys":{"AffectedVehicleJourney":[
-              {"LineRef":"MTA NYCT_B41"},{"LineRef":"MTA NYCT_B49"}]}}}
-        ]}}]
-        """.trimIndent()
+        val raw =
+            """
+            [{"Situations":{"PtSituationElement":[
+              {"Summary":"B41 buses detoured\nat Church Av","Description":"long text",
+               "Affects":{"VehicleJourneys":{"AffectedVehicleJourney":[
+                  {"LineRef":"MTA NYCT_B41"},{"LineRef":"MTA NYCT_B49"}]}}}
+            ]}}]
+            """.trimIndent()
 
         val result = alerts(raw).single()
 
@@ -34,10 +34,11 @@ class AlertsTest {
 
     @Test
     fun parseAlerts_acceptsASingleObjectInsteadOfAnArray_andFallsBackToDescription() {
-        val raw = """
-        {"Situations":{"PtSituationElement":
-          {"Description":["Delays on the M15"],"Affects":{"LineRef":"MTA NYCT_M15"}}}}
-        """.trimIndent()
+        val raw =
+            """
+            {"Situations":{"PtSituationElement":
+              {"Description":["Delays on the M15"],"Affects":{"LineRef":"MTA NYCT_M15"}}}}
+            """.trimIndent()
 
         val result = alerts(raw).single()
 
@@ -56,13 +57,14 @@ class AlertsTest {
     @Test
     fun parseAlerts_dropsDuplicatesAndTruncatesLongText() {
         val long = "x".repeat(400)
-        val raw = """
-        [{"Situations":{"PtSituationElement":[
-          {"Summary":"Same","Affects":{"LineRef":"MTA NYCT_B1"}},
-          {"Summary":"Same","Affects":{"LineRef":"MTA NYCT_B2"}},
-          {"Summary":"$long"}
-        ]}}]
-        """.trimIndent()
+        val raw =
+            """
+            [{"Situations":{"PtSituationElement":[
+              {"Summary":"Same","Affects":{"LineRef":"MTA NYCT_B1"}},
+              {"Summary":"Same","Affects":{"LineRef":"MTA NYCT_B2"}},
+              {"Summary":"$long"}
+            ]}}]
+            """.trimIndent()
 
         val result = alerts(raw)
 
@@ -90,13 +92,14 @@ class AlertsTest {
 
     @Test
     fun alertsForRoute_picksMatchingAlerts_distinct_andLimited() {
-        val all = listOf(
-            ServiceAlert("A", setOf("MTA NYCT_B41")),
-            ServiceAlert("A", setOf("MTA NYCT_B41")),
-            ServiceAlert("B", setOf("MTA NYCT_B44")),
-            ServiceAlert("C", setOf("MTA NYCT_B41")),
-            ServiceAlert("D", setOf("MTA NYCT_B41")),
-        )
+        val all =
+            listOf(
+                ServiceAlert("A", setOf("MTA NYCT_B41")),
+                ServiceAlert("A", setOf("MTA NYCT_B41")),
+                ServiceAlert("B", setOf("MTA NYCT_B44")),
+                ServiceAlert("C", setOf("MTA NYCT_B41")),
+                ServiceAlert("D", setOf("MTA NYCT_B41")),
+            )
 
         assertEquals(listOf("A", "C"), alertsForRoute(all, "B41", max = 2))
         assertEquals(listOf("B"), alertsForRoute(all, "B44"))

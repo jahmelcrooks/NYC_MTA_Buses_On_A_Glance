@@ -9,11 +9,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CrowdingTest {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        coerceInputValues = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
 
     private fun caps(raw: String) = json.parseToJsonElement(raw)
 
@@ -34,10 +34,11 @@ class CrowdingTest {
 
     @Test
     fun categoryWins_countStillShown() {
-        val info = crowdInfo(
-            JsonPrimitive("standingAvailable"),
-            caps("""{"EstimatedPassengerCount":12,"EstimatedPassengerCapacity":60}"""),
-        )
+        val info =
+            crowdInfo(
+                JsonPrimitive("standingAvailable"),
+                caps("""{"EstimatedPassengerCount":12,"EstimatedPassengerCapacity":60}"""),
+            )
         assertEquals(CrowdInfo(Crowding.STANDING, 12), info)
     }
 
@@ -68,25 +69,36 @@ class CrowdingTest {
 
     @Test
     fun endToEnd_fromSiriJsonToArrival() {
-        val sample = """
-        {"Siri":{"ServiceDelivery":{"StopMonitoringDelivery":[{"MonitoredStopVisit":[
-          {"MonitoredVehicleJourney":{"PublishedLineName":"B9","DestinationName":"KINGS PLAZA",
-            "VehicleRef":"MTA NYCT_1","Occupancy":"full",
-            "MonitoredCall":{"ExpectedArrivalTime":"2026-11-11T14:25:00.000-05:00",
-              "Extensions":{"Capacities":{"EstimatedPassengerCount":61,"EstimatedPassengerCapacity":62}}}}},
-          {"MonitoredVehicleJourney":{"PublishedLineName":"B9","DestinationName":"KINGS PLAZA",
-            "VehicleRef":"MTA NYCT_2",
-            "MonitoredCall":{"ExpectedArrivalTime":"2026-11-11T14:35:00.000-05:00"}}}
-        ]}]}}}
-        """.trimIndent()
-        val journeys = json.decodeFromString<SiriResponse>(sample)
-            .siri!!.serviceDelivery!!.stopMonitoringDelivery
-            .flatMap { it.monitoredStopVisit }
-            .mapNotNull { it.monitoredVehicleJourney }
-        val stop = com.dngro.transit.data.MtaStop(id = "MTA_1", name = "Flatbush Av")
+        val sample =
+            """
+            {"Siri":{"ServiceDelivery":{"StopMonitoringDelivery":[{"MonitoredStopVisit":[
+              {"MonitoredVehicleJourney":{"PublishedLineName":"B9","DestinationName":"KINGS PLAZA",
+                "VehicleRef":"MTA NYCT_1","Occupancy":"full",
+                "MonitoredCall":{"ExpectedArrivalTime":"2026-11-11T14:25:00.000-05:00",
+                  "Extensions":{"Capacities":{"EstimatedPassengerCount":61,"EstimatedPassengerCapacity":62}}}}},
+              {"MonitoredVehicleJourney":{"PublishedLineName":"B9","DestinationName":"KINGS PLAZA",
+                "VehicleRef":"MTA NYCT_2",
+                "MonitoredCall":{"ExpectedArrivalTime":"2026-11-11T14:35:00.000-05:00"}}}
+            ]}]}}}
+            """.trimIndent()
+        val journeys =
+            json
+                .decodeFromString<SiriResponse>(sample)
+                .siri!!
+                .serviceDelivery!!
+                .stopMonitoringDelivery
+                .flatMap { it.monitoredStopVisit }
+                .mapNotNull { it.monitoredVehicleJourney }
+        val stop =
+            com.dngro.transit.data
+                .MtaStop(id = "MTA_1", name = "Flatbush Av")
 
-        val arrivals = buildRoutes(listOf(StopArrivals(stop, 100f, journeys)), emptyMap(), emptySet(), 15)
-            .single().directions.single().arrivals
+        val arrivals =
+            buildRoutes(listOf(StopArrivals(stop, 100f, journeys)), emptyMap(), emptySet(), 15)
+                .single()
+                .directions
+                .single()
+                .arrivals
 
         assertEquals(Crowding.FULL, arrivals[0].crowding)
         assertEquals(61, arrivals[0].passengers)

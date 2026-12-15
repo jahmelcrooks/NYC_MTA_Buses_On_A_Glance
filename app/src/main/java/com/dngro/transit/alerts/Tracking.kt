@@ -1,9 +1,9 @@
 package com.dngro.transit.alerts
 
 import com.dngro.transit.presentation.BusArrivalDetail
+import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
-import kotlinx.serialization.Serializable
 
 // Pure tracking rules (no Android types), unit-tested on the JVM.
 
@@ -35,7 +35,10 @@ internal const val MAX_TRACKING_SECONDS = 90 * 60L
 private const val SAME_BUS_WINDOW_SECONDS = 10 * 60L
 
 /** The first bus worth following: not about to leave (it has more than 30 s to go). */
-internal fun firstTrackable(arrivals: List<BusArrivalDetail>, now: Instant): BusArrivalDetail? =
+internal fun firstTrackable(
+    arrivals: List<BusArrivalDetail>,
+    now: Instant,
+): BusArrivalDetail? =
     arrivals
         .filter { it.expected != null && it.expected.isAfter(now.plusSeconds(30)) }
         .minByOrNull { it.expected!! }
@@ -44,7 +47,11 @@ internal fun firstTrackable(arrivals: List<BusArrivalDetail>, now: Instant): Bus
  * The tracked bus in a fresh list of arrivals: the one whose prediction is nearest the previous
  * one (predictions drift as the bus moves), or null if none is close enough to be the same bus.
  */
-internal fun followSameBus(arrivals: List<BusArrivalDetail>, previousEta: Instant, now: Instant): BusArrivalDetail? =
+internal fun followSameBus(
+    arrivals: List<BusArrivalDetail>,
+    previousEta: Instant,
+    now: Instant,
+): BusArrivalDetail? =
     arrivals
         .filter { it.expected != null && !it.expected.isBefore(now.minusSeconds(ARRIVED_GRACE_SECONDS)) }
         .minByOrNull { Duration.between(previousEta, it.expected).abs().seconds }
@@ -53,7 +60,10 @@ internal fun followSameBus(arrivals: List<BusArrivalDetail>, previousEta: Instan
 internal enum class TrackStep { KEEP, BUZZ, FINISH }
 
 /** What to do on a refresh, given the latest prediction. */
-internal fun trackStep(bus: TrackedBus, now: Instant): TrackStep {
+internal fun trackStep(
+    bus: TrackedBus,
+    now: Instant,
+): TrackStep {
     val eta = Instant.ofEpochMilli(bus.etaMillis)
     return when {
         now.isAfter(eta.plusSeconds(ARRIVED_GRACE_SECONDS)) -> TrackStep.FINISH
@@ -64,7 +74,10 @@ internal fun trackStep(bus: TrackedBus, now: Instant): TrackStep {
 }
 
 /** Seconds until the next refresh: more often as the bus gets close. */
-internal fun nextRefreshSeconds(bus: TrackedBus, now: Instant): Long {
+internal fun nextRefreshSeconds(
+    bus: TrackedBus,
+    now: Instant,
+): Long {
     val secondsLeft = Duration.between(now, Instant.ofEpochMilli(bus.etaMillis)).seconds
     return when {
         secondsLeft > 15 * 60 -> 120L
@@ -77,7 +90,10 @@ internal fun nextRefreshSeconds(bus: TrackedBus, now: Instant): Long {
  * Status-chip text. Above 2 minutes the system counts down by itself from the "when" time, so
  * this is only for the last stretch, where the chip would otherwise be blank.
  */
-internal fun shortChipText(bus: TrackedBus, now: Instant): String? {
+internal fun shortChipText(
+    bus: TrackedBus,
+    now: Instant,
+): String? {
     val secondsLeft = Duration.between(now, Instant.ofEpochMilli(bus.etaMillis)).seconds
     return when {
         secondsLeft >= 120 -> null

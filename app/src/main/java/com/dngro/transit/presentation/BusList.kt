@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
@@ -66,11 +65,12 @@ fun BusRouteGroup(
     onStopClick: ((BusDirectionUiModel) -> Unit)?,
 ) {
     val isRouteExpanded = expandedRouteIds.contains(route.routeShortName)
-    val badgeColor = if (route.routeShortName.contains("SBS", ignoreCase = true)) {
-        MtaPastelPurple
-    } else {
-        MtaPastelBlue
-    }
+    val badgeColor =
+        if (route.routeShortName.contains("SBS", ignoreCase = true)) {
+            MtaPastelPurple
+        } else {
+            MtaPastelBlue
+        }
 
     TitleCard(
         onClick = onRouteToggle,
@@ -81,10 +81,11 @@ fun BusRouteGroup(
             ) {
                 // MTA Route Badge Chip
                 Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(badgeColor)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(badgeColor)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -107,15 +108,16 @@ fun BusRouteGroup(
                 )
             }
         },
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (route.isPinned) {
-                    Modifier.border(1.5.dp, MtaPastelGold, RoundedCornerShape(24.dp))
-                } else {
-                    Modifier
-                },
-            ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (route.isPinned) {
+                        Modifier.border(1.5.dp, MtaPastelGold, RoundedCornerShape(24.dp))
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         if (isRouteExpanded) {
             Column {
@@ -141,10 +143,11 @@ fun BusRouteGroup(
                         onStopClick = onStopClick?.let { click -> { click(direction) } },
                     )
                     Spacer(
-                        modifier = Modifier
-                            .height(1.dp)
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colors.onSurface.copy(alpha = 0.1f)),
+                        modifier =
+                            Modifier
+                                .height(1.dp)
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colors.onSurface.copy(alpha = 0.1f)),
                     )
                 }
             }
@@ -165,33 +168,37 @@ fun DirectionItem(
 ) {
     val formatter = remember(display.hour24) { clockFormatter(display.hour24) }
     val walkSec = walkSeconds(direction.stopDistanceMeters)
-    val distanceText = if (direction.stopDistanceMeters < Float.MAX_VALUE / 2) {
-        formatDistanceToUser(direction.stopDistanceMeters, display.metric)
-    } else {
-        direction.stopDistanceText
-    }
+    val distanceText =
+        if (direction.stopDistanceMeters < Float.MAX_VALUE / 2) {
+            formatDistanceToUser(direction.stopDistanceMeters, display.metric)
+        } else {
+            direction.stopDistanceText
+        }
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Star this route + direction + stop: it then shows live on the tile and watch face.
             // 48dp touch target (Wear OS quality guideline), drawn as a 20dp star.
             Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable { onFavoriteToggle() },
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { onFavoriteToggle() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = if (direction.isPinned) Icons.Default.Star else Icons.Outlined.StarBorder,
-                    contentDescription = if (direction.isPinned) {
-                        "Unstar $routeName to ${direction.destinationName}"
-                    } else {
-                        "Star $routeName to ${direction.destinationName}"
-                    },
+                    contentDescription =
+                        if (direction.isPinned) {
+                            "Unstar $routeName to ${direction.destinationName}"
+                        } else {
+                            "Star $routeName to ${direction.destinationName}"
+                        },
                     tint = if (direction.isPinned) MtaPastelGold else MaterialTheme.colors.onSurface.copy(alpha = 0.5f),
                     modifier = Modifier.size(20.dp),
                 )
@@ -207,10 +214,11 @@ fun DirectionItem(
             }
             // Bell: buzz shortly before the next bus arrives. 48dp touch target, like the star.
             Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable { onAlertToggle() },
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { onAlertToggle() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -239,9 +247,10 @@ fun DirectionItem(
             style = MaterialTheme.typography.caption2,
             color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
             textDecoration = if (onStopClick != null) TextDecoration.Underline else null,
-            modifier = Modifier
-                .then(if (onStopClick != null) Modifier.clickable { onStopClick() } else Modifier)
-                .padding(top = 2.dp, bottom = 4.dp),
+            modifier =
+                Modifier
+                    .then(if (onStopClick != null) Modifier.clickable { onStopClick() } else Modifier)
+                    .padding(top = 2.dp, bottom = 4.dp),
         )
 
         val upcoming = direction.upcoming(now)
@@ -254,29 +263,33 @@ fun DirectionItem(
         } else {
             upcoming.forEach { arrival ->
                 val minutes = arrival.expected?.let { minutesUntil(it, now) }
-                val minutesText = when {
-                    minutes == null -> ""
-                    minutes <= 0L -> "Arriving"
-                    else -> "$minutes min away"
-                }
+                val minutesText =
+                    when {
+                        minutes == null -> ""
+                        minutes <= 0L -> "Arriving"
+                        else -> "$minutes min away"
+                    }
                 val reach = reachability(arrival.expected, now, walkSec)
-                val clockTime = when (reach) {
-                    Reach.TOO_SOON -> "too soon"
-                    Reach.TIGHT -> "hurry"
-                    Reach.OK -> arrival.expected?.let { formatter.format(it) }.orEmpty()
-                }
+                val clockTime =
+                    when (reach) {
+                        Reach.TOO_SOON -> "too soon"
+                        Reach.TIGHT -> "hurry"
+                        Reach.OK -> arrival.expected?.let { formatter.format(it) }.orEmpty()
+                    }
                 val isArriving = minutes != null && minutes <= 1L
-                val timeColor = when {
-                    reach == Reach.TOO_SOON -> MaterialTheme.colors.onSurface.copy(alpha = 0.4f)
-                    !arrival.live -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
-                    isArriving -> MtaPastelGreen
-                    else -> MtaPastelGold
-                }
+                val timeColor =
+                    when {
+                        reach == Reach.TOO_SOON -> MaterialTheme.colors.onSurface.copy(alpha = 0.4f)
+                        !arrival.live -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+                        isArriving -> MtaPastelGreen
+                        else -> MtaPastelGold
+                    }
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -315,25 +328,31 @@ fun DirectionItem(
 
 /** The one bus to catch, big, at the top: route, minutes, "2 stops away" and walking time. */
 @Composable
-internal fun NextBusCard(next: NextBus, now: Instant) {
+internal fun NextBusCard(
+    next: NextBus,
+    now: Instant,
+) {
     val minutes = minutesUntil(next.expected, now)
     val timeText = if (minutes <= 0L) "Now" else "$minutes min"
     // A bus that's too soon to walk to still stands out: it's right there.
-    val color = when (next.reach) {
-        Reach.TOO_SOON, Reach.TIGHT -> MtaPastelGold
-        Reach.OK -> MtaPastelGreen
-    }
-    val hint = when (next.reach) {
-        Reach.TOO_SOON -> "Too soon to walk there · ${next.walkLabel}"
-        Reach.TIGHT -> "Hurry · ${next.walkLabel}"
-        Reach.OK -> next.walkLabel
-    }
+    val color =
+        when (next.reach) {
+            Reach.TOO_SOON, Reach.TIGHT -> MtaPastelGold
+            Reach.OK -> MtaPastelGreen
+        }
+    val hint =
+        when (next.reach) {
+            Reach.TOO_SOON -> "Too soon to walk there · ${next.walkLabel}"
+            Reach.TIGHT -> "Hurry · ${next.walkLabel}"
+            Reach.OK -> next.walkLabel
+        }
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colors.surface)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colors.surface)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -384,12 +403,13 @@ internal fun NextBusCard(next: NextBus, now: Instant) {
 }
 
 @Composable
-internal fun crowdColor(level: Crowding?): Color = when (level) {
-    Crowding.SEATS -> MtaPastelGreen
-    Crowding.STANDING -> MtaPastelGold
-    Crowding.FULL -> MtaPastelRed
-    null -> MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
-}
+internal fun crowdColor(level: Crowding?): Color =
+    when (level) {
+        Crowding.SEATS -> MtaPastelGreen
+        Crowding.STANDING -> MtaPastelGold
+        Crowding.FULL -> MtaPastelRed
+        null -> MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
+    }
 
 /**
  * Live vs timetable marker: a soft green dot for a tracked bus's real-time prediction, a faint
@@ -399,11 +419,12 @@ internal fun crowdColor(level: Crowding?): Color = when (level) {
 internal fun LiveIndicator(live: Boolean) {
     if (live) {
         Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(MtaPastelGreen.copy(alpha = 0.85f))
-                .semantics { contentDescription = "Live" },
+            modifier =
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(MtaPastelGreen.copy(alpha = 0.85f))
+                    .semantics { contentDescription = "Live" },
         )
     } else {
         Icon(

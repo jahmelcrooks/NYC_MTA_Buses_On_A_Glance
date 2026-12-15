@@ -7,10 +7,12 @@ import org.junit.Test
 import java.time.Instant
 
 class CommuteTest {
-
     private val now = Instant.parse("2026-11-11T19:00:00Z")
 
-    private fun arrival(secondsFromNow: Long?, text: String = "ETA") = BusArrivalDetail(
+    private fun arrival(
+        secondsFromNow: Long?,
+        text: String = "ETA",
+    ) = BusArrivalDetail(
         id = "a$secondsFromNow",
         distanceText = text,
         expected = secondsFromNow?.let { now.plusSeconds(it) },
@@ -31,8 +33,10 @@ class CommuteTest {
         arrivals = arrivals,
     )
 
-    private fun route(name: String, vararg directions: BusDirectionUiModel) =
-        BusRouteUiModel(routeShortName = name, routeLongName = "", directions = directions.toList())
+    private fun route(
+        name: String,
+        vararg directions: BusDirectionUiModel,
+    ) = BusRouteUiModel(routeShortName = name, routeLongName = "", directions = directions.toList())
 
     @Test
     fun walkSeconds_padsForStreets_andIgnoresUnknownDistance() {
@@ -59,9 +63,10 @@ class CommuteTest {
 
     @Test
     fun nextBus_showsABusTooSoonToReach_plusTheNextYouCanMake() {
-        val routes = listOf(
-            route("B41", direction(meters = 400f, arrivals = listOf(arrival(120, "1 stop away"), arrival(900)))),
-        )
+        val routes =
+            listOf(
+                route("B41", direction(meters = 400f, arrivals = listOf(arrival(120, "1 stop away"), arrival(900)))),
+            )
 
         val next = nextBus(routes, now)!!
 
@@ -97,10 +102,11 @@ class CommuteTest {
 
     @Test
     fun nextBus_prefersStarredDirections_evenIfALaterBus() {
-        val routes = listOf(
-            route("B44", direction("SHEEPSHEAD", arrivals = listOf(arrival(60)))),
-            route("B41", direction("DOWNTOWN", pinned = true, arrivals = listOf(arrival(600)))),
-        )
+        val routes =
+            listOf(
+                route("B44", direction("SHEEPSHEAD", arrivals = listOf(arrival(60)))),
+                route("B41", direction("DOWNTOWN", pinned = true, arrivals = listOf(arrival(600)))),
+            )
 
         assertEquals("B41", nextBus(routes, now)!!.route)
     }
@@ -125,14 +131,15 @@ class CommuteTest {
 
     @Test
     fun routesAtStopSorted_soonestFirst_noPredictionLast() {
-        val sorted = routesAtStopSorted(
-            listOf(
-                route("B44", direction(arrivals = listOf(arrival(null)))),
-                route("B41", direction(arrivals = listOf(arrival(900)))),
-                route("B8", direction(arrivals = listOf(arrival(60)))),
-            ),
-            now,
-        )
+        val sorted =
+            routesAtStopSorted(
+                listOf(
+                    route("B44", direction(arrivals = listOf(arrival(null)))),
+                    route("B41", direction(arrivals = listOf(arrival(900)))),
+                    route("B8", direction(arrivals = listOf(arrival(60)))),
+                ),
+                now,
+            )
 
         assertEquals(listOf("B8", "B41", "B44"), sorted.map { it.routeShortName })
     }

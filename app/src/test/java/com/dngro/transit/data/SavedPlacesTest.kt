@@ -7,12 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SavedPlacesTest {
-
     private val day = 24L * 60 * 60 * 1000
     private val stop = MtaStop(id = "MTA_1", name = "Church Av", lat = 40.65, lon = -73.95)
 
-    private fun place(lat: Double, lon: Double, miles: Double = 0.5, savedAt: Long = 1_000L) =
-        SavedPlace(lat, lon, miles, savedAt, listOf(stop))
+    private fun place(
+        lat: Double,
+        lon: Double,
+        miles: Double = 0.5,
+        savedAt: Long = 1_000L,
+    ) = SavedPlace(lat, lon, miles, savedAt, listOf(stop))
 
     @Test
     fun haversine_knownDistance() {

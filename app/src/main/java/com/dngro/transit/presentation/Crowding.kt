@@ -9,17 +9,24 @@ import kotlinx.serialization.json.JsonPrimitive
 enum class Crowding { SEATS, STANDING, FULL }
 
 /** Crowding level and on-board head count, either of which may be unknown. */
-internal data class CrowdInfo(val level: Crowding?, val passengers: Int?)
+internal data class CrowdInfo(
+    val level: Crowding?,
+    val passengers: Int?,
+)
 
 /**
  * Reads MTA's "Occupancy" category and, failing that, works it out from the passenger counter
  * (EstimatedPassengerCount / EstimatedPassengerCapacity). Never throws: odd data means "unknown".
  */
-internal fun crowdInfo(occupancy: JsonElement?, capacities: JsonElement?): CrowdInfo {
+internal fun crowdInfo(
+    occupancy: JsonElement?,
+    capacities: JsonElement?,
+): CrowdInfo {
     val count = capacities.intField("EstimatedPassengerCount")?.takeIf { it >= 0 }
     val capacity = capacities.intField("EstimatedPassengerCapacity")?.takeIf { it > 0 }
-    val level = occupancyLevel(occupancy.text())
-        ?: if (count != null && capacity != null) levelFromRatio(count.toFloat() / capacity) else null
+    val level =
+        occupancyLevel(occupancy.text())
+            ?: if (count != null && capacity != null) levelFromRatio(count.toFloat() / capacity) else null
     return CrowdInfo(level, count)
 }
 
@@ -35,35 +42,46 @@ internal fun occupancyLevel(raw: String?): Crowding? {
     }
 }
 
-private fun levelFromRatio(ratio: Float): Crowding = when {
-    ratio < 0.5f -> Crowding.SEATS
-    ratio < 0.9f -> Crowding.STANDING
-    else -> Crowding.FULL
-}
+private fun levelFromRatio(ratio: Float): Crowding =
+    when {
+        ratio < 0.5f -> Crowding.SEATS
+        ratio < 0.9f -> Crowding.STANDING
+        else -> Crowding.FULL
+    }
 
 /** "Seats", "Standing · 34 aboard", "12 aboard", or "" when nothing is known. */
-internal fun crowdLabel(level: Crowding?, passengers: Int?): String {
-    val name = when (level) {
-        Crowding.SEATS -> "Seats"
-        Crowding.STANDING -> "Standing"
-        Crowding.FULL -> "Full"
-        null -> null
-    }
+internal fun crowdLabel(
+    level: Crowding?,
+    passengers: Int?,
+): String {
+    val name =
+        when (level) {
+            Crowding.SEATS -> "Seats"
+            Crowding.STANDING -> "Standing"
+            Crowding.FULL -> "Full"
+            null -> null
+        }
     val count = passengers?.let { "$it aboard" }
     return listOfNotNull(name, count).joinToString(" · ")
 }
 
-private fun JsonElement?.text(): String? = when (this) {
-    is JsonPrimitive -> if (isString || content != "null") content else null
-    is JsonArray -> firstOrNull().text()
-    else -> null
-}
+private fun JsonElement?.text(): String? =
+    when (this) {
+        is JsonPrimitive -> if (isString || content != "null") content else null
+        is JsonArray -> firstOrNull().text()
+        else -> null
+    }
 
 private fun JsonElement?.intField(name: String): Int? {
-    val obj = when (this) {
-        is JsonObject -> this
-        is JsonArray -> firstOrNull() as? JsonObject
-        else -> null
-    } ?: return null
-    return obj[name].text()?.trim()?.toDoubleOrNull()?.toInt()
+    val obj =
+        when (this) {
+            is JsonObject -> this
+            is JsonArray -> firstOrNull() as? JsonObject
+            else -> null
+        } ?: return null
+    return obj[name]
+        .text()
+        ?.trim()
+        ?.toDoubleOrNull()
+        ?.toInt()
 }

@@ -7,13 +7,20 @@ import org.junit.Test
 import java.time.Instant
 
 class TrackingTest {
-
     private val now = Instant.parse("2026-12-15T17:00:00Z")
-    private fun at(seconds: Long) = now.plusSeconds(seconds)
-    private fun arrival(seconds: Long?, live: Boolean = true) =
-        BusArrivalDetail(id = "a$seconds", distanceText = "ETA", expected = seconds?.let { at(it) }, live = live)
 
-    private fun bus(etaSeconds: Long, buzzed: Boolean = false, startedSecondsAgo: Long = 0) = TrackedBus(
+    private fun at(seconds: Long) = now.plusSeconds(seconds)
+
+    private fun arrival(
+        seconds: Long?,
+        live: Boolean = true,
+    ) = BusArrivalDetail(id = "a$seconds", distanceText = "ETA", expected = seconds?.let { at(it) }, live = live)
+
+    private fun bus(
+        etaSeconds: Long,
+        buzzed: Boolean = false,
+        startedSecondsAgo: Long = 0,
+    ) = TrackedBus(
         key = "MTA_1|B9|KINGS PLAZA",
         stopId = "MTA_1",
         stopName = "Flatbush Av",

@@ -13,11 +13,14 @@ import org.junit.Test
 import java.time.Instant
 
 class FavoriteEtasTest {
-
     private val now = Instant.parse("2026-11-11T19:21:00Z")
     private val b41Downtown = Favorite("MTA_1", "Flatbush Av", "B41", "DOWNTOWN")
 
-    private fun journey(route: String, dest: String, expected: String?) = MonitoredVehicleJourney(
+    private fun journey(
+        route: String,
+        dest: String,
+        expected: String?,
+    ) = MonitoredVehicleJourney(
         lineName = route,
         destinationName = dest,
         monitoredCall = MonitoredCall(expectedArrivalTime = expected),
@@ -27,14 +30,15 @@ class FavoriteEtasTest {
 
     @Test
     fun etasFor_keepsOnlyThatRouteAndDirection_sortedAndLimited() {
-        val journeys = listOf(
-            journey("B41", "DOWNTOWN", "2026-11-11T14:30:00.000-05:00"),
-            journey("B41", "DOWNTOWN", "2026-11-11T14:25:00.000-05:00"),
-            journey("B41", "UPTOWN", "2026-11-11T14:22:00.000-05:00"), // other direction
-            journey("B44", "DOWNTOWN", "2026-11-11T14:23:00.000-05:00"), // other route
-            journey("B41", "DOWNTOWN", "2026-11-11T14:40:00.000-05:00"),
-            journey("B41", "DOWNTOWN", "2026-11-11T14:50:00.000-05:00"),
-        )
+        val journeys =
+            listOf(
+                journey("B41", "DOWNTOWN", "2026-11-11T14:30:00.000-05:00"),
+                journey("B41", "DOWNTOWN", "2026-11-11T14:25:00.000-05:00"),
+                journey("B41", "UPTOWN", "2026-11-11T14:22:00.000-05:00"), // other direction
+                journey("B44", "DOWNTOWN", "2026-11-11T14:23:00.000-05:00"), // other route
+                journey("B41", "DOWNTOWN", "2026-11-11T14:40:00.000-05:00"),
+                journey("B41", "DOWNTOWN", "2026-11-11T14:50:00.000-05:00"),
+            )
 
         val etas = etasFor(b41Downtown, journeys, now, max = 3)
 
@@ -50,11 +54,12 @@ class FavoriteEtasTest {
 
     @Test
     fun etasFor_dropsDepartedBuses_andMissingPredictions() {
-        val journeys = listOf(
-            journey("B41", "DOWNTOWN", "2026-11-11T14:10:00.000-05:00"), // 11 minutes ago
-            journey("B41", "DOWNTOWN", null),
-            journey("B41", "DOWNTOWN", "2026-11-11T14:24:00.000-05:00"),
-        )
+        val journeys =
+            listOf(
+                journey("B41", "DOWNTOWN", "2026-11-11T14:10:00.000-05:00"), // 11 minutes ago
+                journey("B41", "DOWNTOWN", null),
+                journey("B41", "DOWNTOWN", "2026-11-11T14:24:00.000-05:00"),
+            )
 
         assertEquals(listOf(Instant.parse("2026-11-11T19:24:00Z")), etasFor(b41Downtown, journeys, now))
     }

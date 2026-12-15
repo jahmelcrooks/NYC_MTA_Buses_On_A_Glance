@@ -9,22 +9,29 @@ import org.junit.Test
 import java.time.Instant
 
 class TileCardTest {
-
     private val now = Instant.parse("2026-11-11T19:00:00Z")
     private val favorite = Favorite(stopId = "MTA_1", stopName = "Flatbush Av", route = "B9", destination = "KINGS PLAZA")
 
-    private fun arrival(seconds: Long, live: Boolean = true, text: String = "ETA", crowding: Crowding? = null) =
-        BusArrivalDetail(id = "a$seconds", distanceText = text, expected = now.plusSeconds(seconds), crowding = crowding, live = live)
+    private fun arrival(
+        seconds: Long,
+        live: Boolean = true,
+        text: String = "ETA",
+        crowding: Crowding? = null,
+    ) = BusArrivalDetail(id = "a$seconds", distanceText = text, expected = now.plusSeconds(seconds), crowding = crowding, live = live)
 
-    private fun routesWith(vararg arrivals: BusArrivalDetail, alerts: List<String> = emptyList()) = listOf(
+    private fun routesWith(
+        vararg arrivals: BusArrivalDetail,
+        alerts: List<String> = emptyList(),
+    ) = listOf(
         BusRouteUiModel(
             routeShortName = "B9",
             routeLongName = "",
             alerts = alerts,
-            directions = listOf(
-                BusDirectionUiModel(id = "x", destinationName = "BAY RIDGE", stopId = "MTA_1", stopName = "Flatbush Av", arrivals = listOf(arrival(30))),
-                BusDirectionUiModel(id = "y", destinationName = "KINGS PLAZA", stopId = "MTA_1", stopName = "Flatbush Av", arrivals = arrivals.toList()),
-            ),
+            directions =
+                listOf(
+                    BusDirectionUiModel(id = "x", destinationName = "BAY RIDGE", stopId = "MTA_1", stopName = "Flatbush Av", arrivals = listOf(arrival(30))),
+                    BusDirectionUiModel(id = "y", destinationName = "KINGS PLAZA", stopId = "MTA_1", stopName = "Flatbush Av", arrivals = arrivals.toList()),
+                ),
         ),
     )
 
@@ -52,10 +59,11 @@ class TileCardTest {
 
     @Test
     fun alertIsMentioned_andDepartedBusesDropped() {
-        val card = tileCard(
-            statusFor(favorite, routesWith(arrival(-300), arrival(60, crowding = Crowding.FULL), alerts = listOf("Detour"))),
-            now,
-        )
+        val card =
+            tileCard(
+                statusFor(favorite, routesWith(arrival(-300), arrival(60, crowding = Crowding.FULL), alerts = listOf("Detour"))),
+                now,
+            )
 
         assertEquals("1 min", card.times)
         assertEquals("Alert · Full", card.detail)

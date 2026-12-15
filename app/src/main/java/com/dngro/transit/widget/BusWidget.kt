@@ -55,7 +55,10 @@ class BusWidgetService : GlanceWearWidgetService() {
 }
 
 class BusWidget : GlanceWearWidget() {
-    override suspend fun provideWidgetData(context: Context, params: WearWidgetParams): WearWidgetData {
+    override suspend fun provideWidgetData(
+        context: Context,
+        params: WearWidgetParams,
+    ): WearWidgetData {
         val small = params.containerType == ContainerInfo.CONTAINER_TYPE_SMALL
         val lines = widgetLines(context, maxBuses = if (small) 1 else 2)
         return WearWidgetDocument(background = WearWidgetBrush.color(CardColor.rc)) {
@@ -76,9 +79,15 @@ class BusWidget : GlanceWearWidget() {
 }
 
 /** One line of widget text and its colour. */
-internal data class WidgetLine(val text: String, val color: Color)
+internal data class WidgetLine(
+    val text: String,
+    val color: Color,
+)
 
-private suspend fun widgetLines(context: Context, maxBuses: Int): List<WidgetLine> {
+private suspend fun widgetLines(
+    context: Context,
+    maxBuses: Int,
+): List<WidgetLine> {
     if (AppPrefs.apiKey(context).isBlank()) {
         return listOf(WidgetLine("NYC Buses", Gold), WidgetLine("Open the app to add a key", LightGray))
     }
@@ -87,20 +96,22 @@ private suspend fun widgetLines(context: Context, maxBuses: Int): List<WidgetLin
         return listOf(WidgetLine("No starred buses", Gold), WidgetLine("Star a bus in the app", LightGray))
     }
     val repository = BusRepositories.forContext(context)
-    val statuses = withTimeoutOrNull(8_000L) {
-        loadFavoriteStatuses(repository, favorites, maxBuses) { stopId ->
-            ScheduleCache.get(repository, stopId, timeoutMs = 2_500L)
-        }
-    } ?: favorites.take(maxBuses).map { FavoriteStatus(it, null) }
+    val statuses =
+        withTimeoutOrNull(8_000L) {
+            loadFavoriteStatuses(repository, favorites, maxBuses) { stopId ->
+                ScheduleCache.get(repository, stopId, timeoutMs = 2_500L)
+            }
+        } ?: favorites.take(maxBuses).map { FavoriteStatus(it, null) }
     val now = Instant.now()
     return statuses.map { tileCard(it, now) }.flatMap { widgetLinesFor(it) }
 }
 
 /** "B9  3, 14 min" (gold if live, grey if scheduled) and "to KINGS PLAZA". */
-internal fun widgetLinesFor(card: TileCard): List<WidgetLine> = listOf(
-    WidgetLine("${card.route}  ${card.times}", if (card.live) Gold else LightGray),
-    WidgetLine(card.destination, if (card.live) Green else LightGray),
-)
+internal fun widgetLinesFor(card: TileCard): List<WidgetLine> =
+    listOf(
+        WidgetLine("${card.route}  ${card.times}", if (card.live) Gold else LightGray),
+        WidgetLine(card.destination, if (card.live) Green else LightGray),
+    )
 
 @RemoteComposable
 @Composable
@@ -116,11 +127,12 @@ private fun BusWidgetContent(lines: List<WidgetLine>) {
                     RemoteText(
                         text = line.text.rs,
                         color = line.color.rc,
-                        style = if (heading) {
-                            RemoteMaterialTheme.typography.titleSmall
-                        } else {
-                            RemoteMaterialTheme.typography.bodySmall
-                        },
+                        style =
+                            if (heading) {
+                                RemoteMaterialTheme.typography.titleSmall
+                            } else {
+                                RemoteMaterialTheme.typography.bodySmall
+                            },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = RemoteModifier.padding(bottom = if (heading) 0.rdp else 4.rdp),
