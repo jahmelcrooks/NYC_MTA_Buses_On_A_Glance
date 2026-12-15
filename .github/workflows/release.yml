@@ -48,11 +48,11 @@ jobs:
 
       - name: Test and build signed release bundle and APK
         if: env.HAS_KEYSTORE == 'true'
-        run: ./gradlew --no-daemon testReleaseUnitTest bundleRelease assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest bundleRelease assembleRelease
 
       - name: Test and build unsigned release APK
         if: env.HAS_KEYSTORE == 'false'
-        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
       - name: Remove keystore
         if: always() && env.HAS_KEYSTORE == 'true'
