@@ -519,6 +519,8 @@ class BusViewModel(application: Application) : AndroidViewModel(application) {
             Log.d(TAG, "Complication update info: ${e.message}")
         }
 
+        viewModelScope.launch { com.dngro.transit.widget.BusWidget.refreshAll(getApplication()) }
+
         val keys = favoriteKeys()
         _stopView.update { view ->
             if (view is StopViewState.Success) view.copy(routes = applyFavorites(view.routes, keys)) else view

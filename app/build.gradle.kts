@@ -104,6 +104,15 @@ dependencies {
     implementation(libs.horologist.tiles)
     implementation(libs.watchface.complications.data.source.ktx)
 
+    // Wear Widgets (Wear OS 7). Alpha: see widget/BusWidget.kt.
+    implementation(libs.glance.wear)
+    implementation(libs.glance.wear.core)
+    implementation(libs.remote.creation.compose)
+    implementation(libs.remote.creation)
+    implementation(libs.remote.creation.core)
+    implementation(libs.remote.core)
+    implementation(libs.remote.material3)
+
     implementation(libs.retrofit)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
@@ -117,4 +126,11 @@ dependencies {
     debugImplementation(libs.ui.tooling)
     debugImplementation(libs.ui.test.manifest)
     debugImplementation(libs.tiles.tooling)
+}
+
+// Remote Compose (used by the Wear Widget) is still experimental.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    compilerOptions {
+        freeCompilerArgs.add("-opt-in=androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi")
+    }
 }

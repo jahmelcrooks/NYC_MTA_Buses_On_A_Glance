@@ -53,6 +53,25 @@
                 android:resource="@drawable/tile_preview" />
         </service>
 
+        <!--
+            Wear Widget (Wear OS 7, partial-height cards). A separate service from the tile above,
+            so watches that can't show widgets keep using the tile exactly as before.
+        -->
+        <service
+            android:name=".widget.BusWidgetService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/widget_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="androidx.glance.wear.widget.provider"
+                android:resource="@xml/bus_widget_info" />
+        </service>
+
         <uses-library
             android:name="com.google.android.wearable"
             android:required="true" />

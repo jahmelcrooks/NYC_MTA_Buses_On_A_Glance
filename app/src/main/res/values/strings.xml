@@ -2,4 +2,6 @@
     <string name="app_name">NYC Buses On A Glance</string>
     <string name="tile_label">Starred Buses</string>
     <string name="complication_label">Next Starred Bus</string>
+    <string name="widget_label">Starred Buses</string>
+    <string name="widget_description">Next times for the buses you starred</string>
 </resources>
